@@ -29,8 +29,8 @@ loot = [{
 "show": Vector2(228, 252)
 }, {
 "item": "shower_puff",
-"pos": Vector2(600, 298),
-"show": Vector2(604, 252)
+"pos": Vector2(441, 452),
+"show": Vector2(441, 406)
 }]
 spots = [{
 "prop": "e_shoecab",
@@ -140,9 +140,9 @@ hidden = [{
 "spots": ["bed_laundry", "e_shoecab"]
 }]
 notes = [{
-"name": "냉장고 메모",
-"pos": Vector2(1004, 918),
-"mark": Vector2(1013, 826),
+"name": "복도 액자 쪽지",
+"pos": Vector2(774, 650),
+"mark": Vector2(774, 606),
 "about": "ring"
 }, {
 "name": "복도 콘솔 쪽지",

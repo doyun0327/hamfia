@@ -169,7 +169,7 @@ func _build_top() -> void:
 	_crew.size = Vector2(160, 14)
 	_crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(_crew)
-	_timer = _label("3:00", 16, TXT)
+	_timer = _label("3:00:00", 16, TXT)
 	_timer.position = Vector2(W - 96, 0)
 	_timer.size = Vector2(76, 22)
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -418,18 +418,26 @@ func _process(delta: float) -> void:
 		_note_t -= delta
 		if _note_t <= 0.0 or (_result and _result.visible):
 			_note.visible = false
+	_update_timer()
 	_refresh_t -= delta
 	if _refresh_t <= 0.0:
 		_refresh_t = 0.1
 		_refresh()
 
 
+## 남은 시간 분:초:1/100초 (매 프레임 갱신)
+func _update_timer() -> void:
+	if _m == null:
+		return
+	var t := maxf(_m.time_left, 0.0)
+	var cs := int(t * 100.0)
+	_timer.text = "%d:%02d:%02d" % [cs / 6000, cs / 100 % 60, cs % 100]
+	_timer.add_theme_color_override("font_color", BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT))
+
+
 func _refresh() -> void:
 	if _m == null:
 		return
-	var t := _m.time_left
-	_timer.text = "%d:%02d" % [int(t) / 60, int(t) % 60]
-	_timer.add_theme_color_override("font_color", BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT))
 	var v := _m.total_value()
 	_value.text = "획득 %s해씨 | 목표 %s" % [_comma(v), _comma(_m.stage.bonus_value)]
 	_value.add_theme_color_override("font_color", GOOD if v >= _m.stage.bonus_value else TXT)
@@ -678,11 +686,11 @@ func _show_result(r: MissionResult) -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_result.add_child(dim)
 	var p := _panel(Color(0.16, 0.11, 0.12, 0.97))
-	p.size = Vector2(420, 280)
+	p.size = Vector2(360, 200)
 	p.position = Vector2((W - p.size.x) * 0.5, (H - p.size.y) * 0.5)
 	_result.add_child(p)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 5)
+	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
 	var title := _label("작전 성공!" if r.success else "작전 실패…", 22, GOOD if r.success else BAD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -690,40 +698,41 @@ func _show_result(r: MissionResult) -> void:
 	var stars := _label("★".repeat(r.stars) + "☆".repeat(3 - r.stars), 26, GOLD)
 	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(stars)
-	var reason := _label(r.reason_text(), 11, DIM)
-	reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(reason)
-	v.add_child(_label("반출한 물건", 12, GOLD))
-	var counts := {}
-	var order: Array[ItemData] = []
-	for it in r.claimed:
-		if not counts.has(it.id):
-			order.append(it)
-		counts[it.id] = counts.get(it.id, 0) + 1
-	if order.is_empty():
-		v.add_child(_label("  없음", 11, DIM))
-	for it in order:
-		var n: int = counts[it.id]
-		v.add_child(_label("  %s %d개 : %s해씨" % [it.display_name, n, _comma(it.value * n)], 11))
-	v.add_child(_label("총 판매 수익  %s해씨" % _comma(r.total_value), 13, GOLD))
-	v.add_child(_label("%s 필수 목표 (%s)" % ["✔" if r.required_met else "✘", _m.required_text()], 11, GOOD if r.required_met else BAD))
-	v.add_child(_label("%s 추가 수익 목표 %s해씨" % ["✔" if r.bonus_met else "✘", _comma(_m.stage.bonus_value)], 11, GOOD if r.bonus_met else DIM))
-	v.add_child(_label("%s 안전 탈출 %d / %d마리" % ["✔" if r.safe_escape else "✘", r.safe_count, r.participants], 11, GOOD if r.safe_escape else DIM))
+	# 실패했을 때만 이유를 적는다 (성공이면 별 조건 체크로 충분)
+	if not r.success:
+		var reason := _label(r.reason_text(), 11, DIM)
+		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(reason)
+	# 별 조건 3개를 한 줄에: 필수 목표 / 추가 수익 / 전원 탈출
+	var checks := HBoxContainer.new()
+	checks.alignment = BoxContainer.ALIGNMENT_CENTER
+	checks.add_theme_constant_override("separation", 14)
+	for c: Array in [
+		[r.required_met, _m.required_text(), BAD],
+		[r.bonus_met, "%s해씨" % _comma(_m.stage.bonus_value), DIM],
+		[r.safe_escape, "전원 탈출", DIM],
+	]:
+		checks.add_child(_label("%s %s" % ["✔" if c[0] else "✘", c[1]], 11, GOOD if c[0] else c[2]))
+	v.add_child(checks)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
 	if _m.campaign and not _m.report.is_empty():
-		# 해바라기씨 정산 (본부 영입·상점에 쓴다)
-		var parts: PackedStringArray = []
+		# 해바라기씨 정산 한 줄 (본부 영입·상점에 쓴다). 최초 클리어 보상은 받은 판에만
+		var money := _label("+%s해씨  (보유 %s)" % [_comma(int(_m.report["total"])), _comma(Profile.seeds)], 14, GOLD)
+		money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(money)
 		for line: Array in _m.report["lines"]:
-			parts.append("%s %s" % [line[0], _comma(int(line[1]))])
-		var sum := "정산  +%s해씨  →  보유 %s해씨" % [_comma(int(_m.report["total"])), _comma(Profile.seeds)]
-		if not parts.is_empty():
-			sum += "\n(" + " + ".join(parts) + ")"
-		v.add_child(_label(sum, 12, GOLD))
+			if line[0] != "판매 수익":
+				var extra := _label("%s +%s" % [line[0], _comma(int(line[1]))], 11, GOOD)
+				extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				v.add_child(extra)
 		row.add_child(_button("본부로 Enter", func() -> void: _m.to_hq(), 140, 32))
 		row.add_child(_button("다시 하기 R", func() -> void: _m.restart(), 120, 32))
 	else:
+		var earned := _label("판매 수익 %s해씨" % _comma(r.total_value), 14, GOLD)
+		earned.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(earned)
 		row.add_child(_button("다시 하기 Enter", func() -> void: _m.restart(), 160, 36))
 	v.add_child(row)
 	# 줄 수에 맞춰 크기를 다시 잡고 화면 가운데로

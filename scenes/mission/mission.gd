@@ -805,6 +805,10 @@ func _team_in_danger(t: CarryTeam) -> bool:
 func capture_hamster(h: Hamster) -> void:
 	if not running or h == null or not h.is_active():
 		return
+	# 고양이 등 바구니에 담긴다 (대장 자리를 넘기기 전 외형으로)
+	if cat:
+		cat.call("carry", "leader" if h.is_leader() else h.look_id)
+	h.visible = false
 	if h.is_leader():
 		var next := _pick_successor(h)
 		if next == null:
