@@ -1,0 +1,13 @@
+# Godot 4
+.godot/
+/android/
+# Export output
+/build/
+# Multiplayer server
+/server/node_modules/
+/node_modules/
+# OS
+Thumbs.db
+.DS_Store
+# Backup snapshots
+/backup/

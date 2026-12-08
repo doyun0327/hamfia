@@ -1,0 +1,1015 @@
+class_name Mission
+extends Node2D
+## 작전 장면 (Phase 2~3): 인간의 집에서 물건을 찾아 운반하고, 제한시간 안에 출입구로 반출한 뒤 탈출한다.
+## - 대장: 방향키 이동. 물건 앞에서 E = 직접 운반(대장 + 따라오는 동료 전원, D26), Q = 자동 운반팀 배정
+## - 물건은 대부분 숨어 있다: 가구 앞에서 E = 열어 보기(무거운 곳은 여러 마리 필요), 쪽지 앞에서 E = 단서 읽기
+## - R 호출(출입구 대기 동료), C 마지막 자동팀 취소, F 탈출(출입구 안에서만)
+## 규칙 로직은 여기와 CarryTeam·Squad 에 있고, 화면 표시는 MissionHud 가 맡는다.
+
+signal autopilot_finished
+signal message(text: String)
+signal ended(result: MissionResult)
+signal teams_changed
+signal note_read(title: String, text: String)
+## 캠페인 모드에서 작전을 떠날 때: "hq" 본부로, "retry" 같은 작전 다시
+signal leave(action: String)
+
+const HAMSTER_SCENE := preload("res://scenes/mission/hamster/Hamster.tscn")
+const CAT_SCRIPT := preload("res://scenes/mission/cat/cat.gd")
+const ITEM_DIR := "res://data/items/"
+const TREAT_TIME := 6.0
+const PICK_RANGE := 18.0   # 물건 가장자리에서 이 거리 안이면 집을 수 있다
+
+@export var tuning: TuningData = preload("res://data/tuning.tres")
+@export var stage: StageData = preload("res://data/stages/house_s01.tres")
+## 프로토타입 검증용 동료 수 (계획서: Phase 1~4는 디버그용 10마리)
+@export var follower_count := 9
+@export var sprite_size := 32
+## 숨기는 자리 난수 씨앗 (-1 = 판마다 다르게)
+@export var loot_seed := -1
+## 고양이 순찰·추격 (Phase 4). 헤드리스 테스트는 끈다.
+@export var cat_enabled := true
+
+## 캠페인(본부에서 출동): 정산을 Profile 에 반영하고, 끝나면 본부로 돌아간다
+var campaign := false
+## 동료 털색 목록 (비어 있으면 follower_count 만큼 기본 털색)
+var follower_looks: Array[String] = []
+## 상점 장비 효과
+var speed_mult := 1.0
+var carry_mult := 1.0
+var search_mult := 1.0
+## 플레이를 바꾸는 장비
+var has_cart := false        # 미니 수레: 직접 운반 때 한 마리 몫
+var has_flashlight := false  # 손전등: 가장 값진 숨긴 곳이 반짝
+var treats := 0              # 고양이 간식 개수
+## 정산 보고서 (캠페인에서 작전이 끝나면)
+var report: Dictionary = {}
+
+
+## 본부에서 출동할 때: 스테이지·동료·장비를 Profile 에서 가져온다
+func setup_campaign(p_stage: StageData) -> void:
+	campaign = true
+	stage = p_stage
+	follower_looks = Profile.recruits.duplicate()
+	follower_count = follower_looks.size()
+	speed_mult = Profile.speed_mult()
+	carry_mult = Profile.carry_mult()
+	search_mult = Profile.search_mult()
+	has_cart = Profile.has_gear("cart")
+	has_flashlight = Profile.has_gear("flashlight")
+	treats = Profile.item_count("treat")
+
+
+func search_time(sp: SearchSpot) -> float:
+	return sp.time * search_mult
+
+var cat
+
+@onready var map: HouseMap = $Map
+@onready var world: Node2D = $World
+@onready var camera: Camera2D = $Camera
+@onready var squad: Squad = $Squad
+@onready var leader_input: LeaderInput = $LeaderInput
+@onready var joystick: TouchStick = $UI/Joystick
+@onready var hud: MissionHud = $UI/Hud
+
+var teams: Array[CarryTeam] = []
+var loots: Array[Loot] = []
+var claimed: Array[ItemData] = []
+var spots: Array[SearchSpot] = []
+var notes: Array[Note] = []
+var search: Dictionary = {}   # 지금 여는 중: {spot, members, from, t}
+var time_left := 0.0
+var running := false
+var result: MissionResult
+var input_locked := false   # 배정 창·결과 화면이 열려 있으면 이동을 멈춘다
+
+var _items := {}
+var _fired := {}
+var _frame := 0
+var _autopilot: Array[Vector2] = []
+var _autopilot_i := 0
+
+
+func _ready() -> void:
+	# 개발용: --stage=house_s02 로 스테이지 고르기, --demo 는 노트북 작전(스테이지 3)
+	if not campaign:
+		if DebugCapture.has_arg("stage"):
+			stage = load("res://data/stages/%s.tres" % DebugCapture.get_arg("stage"))
+			# 실제 게임처럼 저장된 도적단 인원으로 (새 게임이면 대장 혼자). --crew=N 으로 바꿀 수 있다
+			follower_looks = Profile.recruits.duplicate()
+			follower_count = follower_looks.size()
+			if DebugCapture.has_arg("crew"):
+				follower_count = maxi(0, int(DebugCapture.get_arg("crew")) - 1)
+		elif DebugCapture.has_arg("demo"):
+			stage = load("res://data/stages/house_s03.tres")
+	if DebugCapture.has_arg("time"):
+		stage = stage.duplicate()
+		stage.time_limit = float(DebugCapture.get_arg("time"))
+	leader_input.joystick = joystick
+	if speed_mult != 1.0:
+		tuning = tuning.duplicate()
+		tuning.leader_speed *= speed_mult
+		tuning.follower_max_speed *= speed_mult
+	squad.tuning = tuning
+	squad.input = leader_input
+	map.close_doors(stage.open_rooms)   # 이번 작전에서 닫힌 방의 문을 잠근다
+	squad.nav = map.nav
+	squad.exit_rect = map.exit_rect
+	map.build_props(world)
+	_spawn_loot()
+	_spawn_squad()
+	_setup_camera()
+	_spawn_cat()
+	time_left = stage.time_limit
+	running = true
+	hud.bind(self)
+	toast("작전 시작! 필수 목표: %s" % required_text())
+	if not stage.open_rooms.is_empty():
+		var names: PackedStringArray = []
+		for r: String in stage.open_rooms:
+			names.append(map.room_label(r))
+		toast("이번엔 %s만 열려 있어요. 잠긴 문은 다음 작전에서 열려요" % ", ".join(names))
+	if DebugCapture.has_arg("autopilot"):
+		start_autopilot(demo_path())
+	elif DebugCapture.has_arg("demo"):
+		_run_demo()
+
+
+## 개발용 시연 (--demo): 노트북 숨긴 곳을 열어 찾고 → 자동 운반팀 5마리 → TV장 위 휴대폰을 직접 운반해 출입구로
+func _run_demo() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var sp := spot_with("laptop")
+	if sp == null:
+		return
+	autopilot_to(sp.front)
+	await autopilot_finished
+	await get_tree().create_timer(1.0).timeout
+	if not start_search(sp):
+		return
+	while not sp.opened:
+		await get_tree().physics_frame
+	await get_tree().create_timer(1.0).timeout
+	var laptop := nearby_loot()
+	if laptop and laptop.item.id == "laptop":
+		assign_auto(laptop, 5)
+	autopilot_to(Vector2(757, 928))   # TV장 위 휴대폰 앞
+	await autopilot_finished
+	await get_tree().create_timer(1.0).timeout
+	var phone := nearby_loot()
+	if phone == null or not start_direct(phone):
+		return
+	await get_tree().create_timer(0.6).timeout
+	autopilot_to(exit_target())
+
+
+# --- 준비 -------------------------------------------------------------------
+
+func item(id: String) -> ItemData:
+	if not _items.has(id):
+		_items[id] = load(ITEM_DIR + id + ".tres")
+	return _items[id]
+
+
+func _spawn_loot() -> void:
+	for d: Dictionary in stage.loot:
+		if not map.is_open(d["pos"]):
+			continue   # 닫힌 방의 물건은 이번 작전에 없다
+		var show_pos: Vector2 = d.get("show", d["pos"])
+		_add_loot(item(d["item"]), d["pos"], show_pos, "가구 위" if show_pos.distance_to(d["pos"]) > 1.0 else "")
+	_hide_loot()
+	_spawn_notes()
+	if has_flashlight:
+		_light_best_spot()
+
+
+func _add_loot(it: ItemData, pos: Vector2, show_pos: Vector2, where: String) -> Loot:
+	var l := Loot.new().setup(it, pos, show_pos, where)
+	l.name = "loot_%s_%d" % [it.id, loots.size()]
+	world.add_child(l)
+	loots.append(l)
+	return l
+
+
+## 숨길 물건을 후보 뒤질 곳 중 하나에 무작위로 넣는다 (한 곳에 하나씩)
+func _hide_loot() -> void:
+	for d: Dictionary in stage.spots:
+		var sp := SearchSpot.from_dict(d, map.props.get(d["prop"]))
+		if not map.is_open(sp.front):
+			sp.set_meta("locked", true)   # 닫힌 방: 뒤질 수 없다
+		spots.append(sp)
+	var rng := RandomNumberGenerator.new()
+	if loot_seed >= 0:
+		rng.seed = loot_seed
+	else:
+		rng.randomize()
+	for h: Dictionary in stage.hidden:
+		var free: Array[SearchSpot] = []
+		for id: String in h["spots"]:
+			var sp := spot(id)
+			if sp and sp.content == "" and not sp.has_meta("locked"):
+				free.append(sp)
+		if free.is_empty():
+			# 후보가 모두 닫힌 방이면 열린 곳 중 아무 데나 (힘이 덜 드는 곳 먼저)
+			var crew_need := 1
+			while free.is_empty() and crew_need <= 3:
+				for sp in spots:
+					if sp.content == "" and not sp.has_meta("locked") and sp.crew <= crew_need:
+						free.append(sp)
+				crew_need += 1
+		if free.is_empty():
+			continue
+		free[rng.randi_range(0, free.size() - 1)].content = h["item"]
+
+
+## 쪽지: 지금 판에서 그 물건을 숨긴 곳을 돌려 말한다
+func _spawn_notes() -> void:
+	for d: Dictionary in stage.notes:
+		if not map.is_open(d["pos"]):
+			continue
+		var n := Note.new().setup(d)
+		var sp := spot_with(n.about)
+		var it := item(n.about)
+		n.text = "아 맞다, %s %s" % [it.display_name + _topic(it.display_name), sp.hint if sp else "어디 뒀더라…"]
+		world.add_child(n)
+		notes.append(n)
+
+
+## 받침 있으면 "은", 없으면 "는"
+static func _topic(word: String) -> String:
+	var c := word.unicode_at(word.length() - 1)
+	if c < 0xAC00 or c > 0xD7A3:
+		return "는"
+	return "은" if (c - 0xAC00) % 28 != 0 else "는"
+
+
+static func _object(word: String) -> String:
+	var c := word.unicode_at(word.length() - 1)
+	if c < 0xAC00 or c > 0xD7A3:
+		return "를"
+	return "을" if (c - 0xAC00) % 28 != 0 else "를"
+
+
+## 손전등: 가장 값진 물건이 숨은 곳 하나를 반짝이게 한다
+func _light_best_spot() -> void:
+	var best: SearchSpot = null
+	for sp in spots:
+		if sp.content != "" and (best == null or item(sp.content).value > item(best.content).value):
+			best = sp
+	if best == null:
+		return
+	var g := Glint.new()
+	g.name = "Glint_" + best.id
+	g.position = Vector2(best.center().x, best.prop.rect.position.y + 6.0) if best.prop else best.front
+	world.add_child(g)
+	best.set_meta("glint", g)
+
+
+func glinting_spot() -> SearchSpot:
+	for sp in spots:
+		if sp.has_meta("glint") and not sp.opened:
+			return sp
+	return null
+
+
+func spot(id: String) -> SearchSpot:
+	for sp in spots:
+		if sp.id == id:
+			return sp
+	return null
+
+
+## 그 물건이 숨겨진 (아직 안 연) 곳
+func spot_with(item_id: String) -> SearchSpot:
+	for sp in spots:
+		if sp.content == item_id and not sp.opened:
+			return sp
+	return null
+
+
+func _spawn_squad() -> void:
+	var start := map.spawn_point
+	squad.add_hamster(_make_hamster("leader", "leader", start), true)
+	for i in mini(follower_count, stage.max_participants - 1):
+		var look: String = follower_looks[i] if i < follower_looks.size() else HamsterLook.FOLLOWER_LOOKS[i % HamsterLook.FOLLOWER_LOOKS.size()]
+		var offset := Vector2(((i % 3) - 1) * 12, 14 + (i / 3) * 11)
+		squad.add_hamster(_make_hamster("m%d" % i, look, start + offset))
+	squad.seed_trail(Vector2.UP)
+
+
+func _make_hamster(uid: String, look: String, pos: Vector2) -> Hamster:
+	var h: Hamster = HAMSTER_SCENE.instantiate()
+	h.uid = uid
+	h.look_id = look
+	h.sprite_size = sprite_size
+	h.tuning = tuning
+	h.position = pos
+	world.add_child(h)
+	return h
+
+
+func _setup_camera() -> void:
+	## 내부 해상도 640×360(줌 1) 고정 → 브라우저 크기와 관계없이 보이는 맵 범위가 같다.
+	camera.zoom = Vector2.ONE
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = int(map.size.x)
+	camera.limit_bottom = int(map.size.y)
+	camera.global_position = squad.leader.global_position
+	camera.reset_smoothing()
+	camera.make_current()
+
+
+func _process(_delta: float) -> void:
+	if squad.leader:
+		camera.global_position = squad.leader.global_position + Vector2(0, -8)
+
+
+# --- 매 프레임 규칙 ---------------------------------------------------------------
+
+func _physics_process(delta: float) -> void:
+	if not running:
+		return
+	_tick_timer(delta)
+	if not running:
+		return
+	var v := Vector2.ZERO if input_locked else leader_input.get_vector()
+	for t in teams.duplicate():
+		t.update(delta, v if t.is_direct() else Vector2.ZERO)
+	_update_search(delta)
+	_tick_cat(delta)
+	squad.auto_join_enabled = direct_team() == null
+	if input_locked:
+		leader_input.override_active = true
+		leader_input.override_vector = Vector2.ZERO
+	elif not is_autopiloting():
+		leader_input.override_active = false
+	_update_highlight()
+	_step_autopilot()
+	_frame += 1
+	if OS.is_debug_build() and _frame % 30 == 0:
+		for e in check_invariants():
+			push_error("Mission invariant: " + e)
+
+
+func _tick_timer(delta: float) -> void:
+	time_left = maxf(0.0, time_left - delta)
+	for sec: int in stage.time_events:
+		if time_left <= sec and not _fired.has(sec):
+			_fired[sec] = true
+			toast(stage.time_events[sec])
+	if time_left <= 0.0:
+		finish(false)
+
+
+func _update_highlight() -> void:
+	var near := nearby_loot()
+	for l in loots:
+		l.highlighted = l == near
+
+
+# --- 조회 -------------------------------------------------------------------
+
+func exit_target() -> Vector2:
+	return map.exit_rect.get_center()
+
+
+func leader_in_exit() -> bool:
+	return map.exit_rect.has_point(squad.leader.global_position)
+
+
+func direct_team() -> CarryTeam:
+	for t in teams:
+		if t.is_direct():
+			return t
+	return null
+
+
+func auto_team_count() -> int:
+	return teams.filter(func(t: CarryTeam) -> bool: return not t.is_direct()).size()
+
+
+## 대장 바로 앞의 집을 수 있는 물건 (대장이 자유롭게 움직일 때만)
+func nearby_loot() -> Loot:
+	if squad.leader == null or squad.leader.state != Hamster.State.FREE:
+		return null
+	var best: Loot = null
+	var best_d := INF
+	for l in loots:
+		if not l.is_free():
+			continue
+		var d := l.global_position.distance_to(squad.leader.global_position) - l.radius
+		if d < PICK_RANGE and d < best_d:
+			best_d = d
+			best = l
+	return best
+
+
+## 대장 바로 앞의 아직 안 연 뒤질 곳
+func nearby_spot() -> SearchSpot:
+	if squad.leader == null or squad.leader.state != Hamster.State.FREE or not search.is_empty():
+		return null
+	var best: SearchSpot = null
+	var best_d := INF
+	for sp in spots:
+		if sp.opened or sp.has_meta("locked"):
+			continue
+		var d := sp.front.distance_to(squad.leader.global_position)
+		if d < 20.0 and d < best_d:
+			best_d = d
+			best = sp
+	return best
+
+
+func nearby_note() -> Note:
+	if squad.leader == null or squad.leader.state != Hamster.State.FREE:
+		return null
+	for n in notes:
+		if n.position.distance_to(squad.leader.global_position) < 20.0:
+			return n
+	return null
+
+
+func claimed_count(id: String) -> int:
+	return claimed.filter(func(it: ItemData) -> bool: return it.id == id).size()
+
+
+func required_met() -> bool:
+	return MissionResult.required_done(stage, claimed)
+
+
+func required_text() -> String:
+	var parts: PackedStringArray = []
+	for id: String in stage.required:
+		parts.append("%s %d개" % [item(id).display_name, int(stage.required[id])])
+	return ", ".join(parts)
+
+
+func total_value() -> int:
+	var v := 0
+	for it in claimed:
+		if it.category == ItemData.Category.NORMAL:
+			v += it.value
+	return v
+
+
+## 필수 목표 물건 (개수만큼 반복 — HUD 누끼 칸)
+func required_item_plan() -> Array[ItemData]:
+	var plan: Array[ItemData] = []
+	for id: String in stage.required:
+		var it := item(id)
+		for _i in int(stage.required[id]):
+			plan.append(it)
+	return plan
+
+
+## 추가 목표로 HUD에 보여줄 물건 목록 (필수 목표 개수만큼 뺀 나머지: 보이는 것 + 숨은 것)
+func bonus_item_plan() -> Array[ItemData]:
+	var plan: Array[ItemData] = []
+	var req_left := {}
+	for id: String in stage.required:
+		req_left[id] = int(stage.required[id])
+	var sources: Array = []
+	sources.append_array(stage.loot)
+	sources.append_array(stage.hidden)
+	for d: Dictionary in sources:
+		var it := item(str(d["item"]))
+		var left: int = int(req_left.get(it.id, 0))
+		if left > 0:
+			req_left[it.id] = left - 1
+			continue
+		plan.append(it)
+	return plan
+
+
+## 직접 운반에 참여할 인원 (대장 + 따라오는 동료 전원)
+## 직접 운반할 수 있는 힘: 무리 인원 + 미니 수레(한 마리 몫)
+func direct_power() -> int:
+	return direct_crew().size() + (1 if has_cart else 0)
+
+
+func direct_crew() -> Array[Hamster]:
+	var crew: Array[Hamster] = [squad.leader]
+	var rest := squad.free_followers()
+	rest.sort_custom(func(a: Hamster, b: Hamster) -> bool:
+		return a.global_position.distance_squared_to(squad.leader.global_position) < b.global_position.distance_squared_to(squad.leader.global_position))
+	crew.append_array(rest)
+	return crew
+
+
+# --- 행동 (키보드·버튼·테스트가 같이 쓴다) ---------------------------------------------
+
+## E: 직접 운반 중이면 내려놓기(D34), 아니면 앞의 물건을 직접 운반
+func action() -> void:
+	if not running:
+		return
+	var d := direct_team()
+	if d:
+		d.cancel()
+		toast("%s을(를) 내려놓았어요" % d.loot.item.display_name)
+		return
+	var l := nearby_loot()
+	if l:
+		start_direct(l)
+		return
+	var sp := nearby_spot()
+	if sp:
+		start_search(sp)
+		return
+	var n := nearby_note()
+	if n:
+		read_note(n)
+		return
+	if leader_in_exit():
+		toast("탈출하려면 F 또는 [탈출]")
+
+
+## 가구 열기: 필요한 인원(대장 + 따라오는 동료)이 모여 시간을 들여 연다
+func start_search(sp: SearchSpot) -> bool:
+	if sp.opened or not search.is_empty():
+		return false
+	var crew := direct_crew()
+	if crew.size() < sp.crew:
+		toast("힘이 부족해요! %s%s 열려면 %d마리가 필요해요 (지금 %d마리)" % [sp.display_name, _object(sp.display_name), sp.crew, crew.size()])
+		return false
+	var members: Array[Hamster] = crew.slice(0, sp.crew)
+	var from: Array[Vector2] = []
+	for h in members:
+		squad.set_state(h, Hamster.State.SEARCHING)
+		h.busy = true
+		from.append(h.global_position)
+	search = {"spot": sp, "members": members, "from": from, "t": 0.0}
+	toast("%s%s 여는 중…" % [sp.display_name, _object(sp.display_name)] if sp.crew == 1 else "%d마리가 힘을 합쳐 %s%s 여는 중…" % [sp.crew, sp.display_name, _object(sp.display_name)])
+	return true
+
+
+## 0~1 (여는 진행도)
+func search_progress() -> float:
+	if search.is_empty():
+		return 0.0
+	var sp: SearchSpot = search["spot"]
+	return clampf((float(search["t"]) - 0.3) / search_time(sp), 0.0, 1.0)
+
+
+func _update_search(delta: float) -> void:
+	if search.is_empty():
+		return
+	search["t"] = float(search["t"]) + delta
+	var sp: SearchSpot = search["spot"]
+	var members: Array[Hamster] = search["members"]
+	var from: Array[Vector2] = search["from"]
+	var k := minf(1.0, float(search["t"]) / 0.3)
+	for i in members.size():
+		members[i].global_position = from[i].lerp(sp.slot(i, members.size()), k)
+		if k >= 1.0:
+			members[i].face_toward(Vector2.UP)
+	if float(search["t"]) >= 0.3 + search_time(sp):
+		_open_spot()
+
+
+func _open_spot() -> void:
+	var sp: SearchSpot = search["spot"]
+	var members: Array[Hamster] = search["members"]
+	search = {}
+	sp.opened = true
+	if sp.has_meta("glint"):
+		(sp.get_meta("glint") as Node).queue_free()
+		sp.remove_meta("glint")
+	if sp.prop:
+		var tex: Texture2D = load(HouseMap.DIR + "props/%s.png" % sp.open_texture)
+		if tex:
+			sp.prop.set_open_texture(tex)
+	for h in members:
+		h.busy = false
+		squad.set_state(h, Hamster.State.FREE)
+	squad.seed_trail(Vector2.UP, 30.0)
+	if sp.content == "":
+		toast("%s%s 텅 비어 있어요…" % [sp.display_name, _topic(sp.display_name)])
+		return
+	var it := item(sp.content)
+	var drop := sp.front + Vector2(0, 8)
+	var l := _add_loot(it, drop, drop, sp.display_name + " 안")
+	l.pop_out(sp.center() - drop)
+	sp.content = ""
+	toast("%s 안에서 %s%s 찾았어요!" % [sp.display_name, it.display_name, _object(it.display_name)])
+
+
+func read_note(n: Note) -> String:
+	n.read = true
+	note_read.emit(n.display_name, n.text)
+	return n.text
+
+
+func start_direct(l: Loot) -> bool:
+	var crew := direct_crew()
+	if direct_power() < l.item.min_carriers:
+		toast("인원이 부족해요 (현재 %d / 필요 %d마리)%s" % [direct_power(), l.item.min_carriers, "" if has_cart else " | 미니 수레가 있으면 한 마리 몫을 해요"])
+		return false
+	var t := CarryTeam.new(self, CarryTeam.Mode.DIRECT, l, crew)
+	teams.append(t)
+	teams_changed.emit()
+	toast("%s 직접 운반! 방향키로 출입구까지 (E 내려놓기)" % l.item.display_name)
+	return true
+
+
+## 자동 운반 배정이 가능한지. 안 되면 이유 문구, 되면 "".
+func assign_error(l: Loot, n: int) -> String:
+	if l == null or not l.is_free():
+		return "옮길 물건이 없어요"
+	if direct_team():
+		return "직접 운반 중엔 배정할 수 없어요"
+	if auto_team_count() >= stage.max_concurrent_teams:
+		return "자동 운반팀은 동시에 %d팀까지예요" % stage.max_concurrent_teams
+	var avail := squad.free_followers().size()
+	if avail < l.item.min_carriers:
+		return "따라오는 동료가 부족해요 (현재 %d / 필요 %d마리, 대장 제외)" % [avail, l.item.min_carriers]
+	if n < l.item.min_carriers or n > mini(l.item.max_carriers, avail):
+		return "배정 인원은 %d~%d마리예요" % [l.item.min_carriers, mini(l.item.max_carriers, avail)]
+	if map.nav.find_path(l.item.size_key(), l.global_position, exit_target()).is_empty():
+		return "출입구까지 지나갈 길이 없어요"
+	return ""
+
+
+## 예상 도착 시간 (초)
+func eta_for(l: Loot, n: int) -> float:
+	var p := map.nav.find_path(l.item.size_key(), l.global_position, exit_target())
+	var sp := l.item.speed_for(n) * carry_mult
+	return NavGrid.path_length(p) / sp + 1.5 if sp > 0.0 and not p.is_empty() else INF
+
+
+func assign_auto(l: Loot, n: int) -> bool:
+	var err := assign_error(l, n)
+	if err != "":
+		toast(err)
+		return false
+	var pool := squad.free_followers()
+	pool.sort_custom(func(a: Hamster, b: Hamster) -> bool:
+		return a.global_position.distance_squared_to(l.global_position) < b.global_position.distance_squared_to(l.global_position))
+	var members: Array[Hamster] = pool.slice(0, n)
+	var t := CarryTeam.new(self, CarryTeam.Mode.AUTO, l, members)
+	teams.append(t)
+	teams_changed.emit()
+	toast("%s 운반팀 %d마리 출발!" % [l.item.display_name, n])
+	return true
+
+
+## R: 출입구에서 기다리는 동료를 부른다
+func recall() -> void:
+	var n := squad.recall()
+	toast("동료 %d마리를 불렀어요" % n if n > 0 else "부를 동료가 없어요")
+
+
+## C: 가장 최근 자동 운반팀 취소
+func cancel_last_team() -> void:
+	for i in range(teams.size() - 1, -1, -1):
+		if not teams[i].is_direct():
+			cancel_team(teams[i])
+			return
+	toast("취소할 운반팀이 없어요")
+
+
+func cancel_team(t: CarryTeam) -> void:
+	var name := t.loot.item.display_name
+	var danger := _team_in_danger(t)
+	t.cancel(danger)
+	if danger and not t.is_direct():
+		toast("%s 운반을 취소했어요. 동료가 숨어요" % name)
+	elif danger:
+		toast("%s을(를) 내려놓았어요. 동료가 숨어요" % name)
+	else:
+		toast("%s 운반을 취소했어요. 동료가 돌아와요" % name if not t.is_direct() else "%s을(를) 내려놓았어요" % name)
+
+
+## F: 출입구 안에서만 탈출
+func try_escape() -> void:
+	if not running:
+		return
+	if direct_team():
+		toast("물건을 출입구 안까지 옮기거나 내려놓고 탈출하세요")
+		return
+	if not leader_in_exit():
+		toast("출입구(현관 매트)에서만 탈출할 수 있어요")
+		return
+	finish(true)
+
+
+func on_team_finished(t: CarryTeam, it: ItemData, delivered: bool) -> void:
+	teams.erase(t)
+	teams_changed.emit()
+	if not delivered:
+		return
+	var was_met := required_met()
+	claimed.append(it)
+	toast("%s 반출 성공! +%d해씨" % [it.display_name, it.value])
+	if not was_met and required_met():
+		toast("필수 목표 달성! 더 훔치거나 출입구에서 탈출하세요")
+
+
+func _spawn_cat() -> void:
+	if not cat_enabled:
+		return
+	cat = CAT_SCRIPT.new()
+	cat.name = "Cat"
+	world.add_child(cat)   # 가구·햄스터와 발밑 y 순서로 겹친다
+	var points: Array[Vector2] = [
+		Vector2(420, 980), Vector2(760, 900), Vector2(520, 700),
+		Vector2(1000, 940), Vector2(340, 540),
+	]
+	if not stage.cat_patrol.is_empty():
+		points.clear()
+		for p: Vector2 in stage.cat_patrol:
+			points.append(p)
+		points = _patrol_loop(points)
+	cat.call("setup", points, map.exit_rect)
+	cat.set("speed_mult", stage.cat_speed)
+	cat.connect("alert", _on_cat_alert)
+
+
+## 순찰 지점 사이를 길찾기로 이어 붙인다 (벽을 뚫고 가지 않게)
+func _patrol_loop(points: Array[Vector2]) -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in points.size():
+		var a := points[i]
+		var b := points[(i + 1) % points.size()]
+		var path := map.nav.find_path("M", a, b)
+		if path.is_empty():
+			out.append(a)
+			continue
+		for j in path.size() - 1:
+			out.append(path[j])
+	return out
+
+
+## T: 고양이 간식을 대장 앞에 떨어뜨린다 → 고양이가 6초 동안 먹는다
+func use_treat() -> bool:
+	if not running:
+		return false
+	if treats <= 0:
+		toast("고양이 간식이 없어요 (본부 상점에서 살 수 있어요)")
+		return false
+	if cat == null:
+		toast("지금은 고양이가 없어요")
+		return false
+	treats -= 1
+	if campaign:
+		Profile.use_item("treat")
+	var pos := squad.leader.global_position + Vector2(0, 10)
+	var path: Array[Vector2] = []
+	for q in map.nav.find_path("M", cat.global_position, pos):
+		path.append(q)
+	cat.call("distract", pos, TREAT_TIME, path)
+	toast("고양이 간식! %d초 동안 먹느라 바빠요 (남은 간식 %d)" % [int(TREAT_TIME), treats])
+	return true
+
+
+func _tick_cat(delta: float) -> void:
+	if cat == null or not running:
+		return
+	var victim = cat.call("tick", delta, squad.hamsters)
+	if victim is Hamster:
+		capture_hamster(victim)
+
+
+func _on_cat_alert(level: String) -> void:
+	match level:
+		"suspect":
+			toast("고양이가 뭔가 눈치챘어요")
+		"chase":
+			toast("고양이가 쫓아와요!")
+
+
+func nearest_hide(from: Vector2) -> Vector2:
+	var spots: Array[Vector2] = [
+		Vector2(map.exit_rect.get_center()),
+		Vector2(220, 250), Vector2(640, 980), Vector2(1080, 980), Vector2(900, 280),
+	]
+	var best := spots[0]
+	var best_d := from.distance_squared_to(best)
+	for s in spots:
+		var d := from.distance_squared_to(s)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+func _team_in_danger(t: CarryTeam) -> bool:
+	if cat == null:
+		return false
+	for h in t.members:
+		if cat.call("threatens", h.global_position):
+			return true
+	return false
+
+
+func capture_hamster(h: Hamster) -> void:
+	if not running or h == null or not h.is_active():
+		return
+	if h.is_leader():
+		var next := _pick_successor(h)
+		if next == null:
+			squad.set_state(h, Hamster.State.CAPTURED)
+			toast("대장이 붙잡혔어요")
+			finish(false)
+			return
+		_remove_from_teams(next)
+		squad.promote(next)
+		toast("대장이 붙잡혔어요. 동료가 이어 받아요")
+	_remove_from_teams(h)
+	squad.set_state(h, Hamster.State.CAPTURED)
+	h.velocity = Vector2.ZERO
+	toast("고양이가 한 마리를 붙잡았어요")
+	_drop_short_teams()
+	if _living_count() <= 0:
+		finish(false)
+
+
+func _living_count() -> int:
+	var n := 0
+	for h in squad.hamsters:
+		if h.is_active():
+			n += 1
+	return n
+
+
+func _pick_successor(old: Hamster) -> Hamster:
+	var best: Hamster = null
+	var best_rank := 99
+	var best_d := INF
+	for h in squad.hamsters:
+		if h == old or not h.is_active():
+			continue
+		var rank := 9
+		if h.state == Hamster.State.FREE or h.state == Hamster.State.DIRECT_PREP or h.state == Hamster.State.DIRECT_CARRY:
+			rank = 0
+		elif h.state == Hamster.State.FLEEING or h.state == Hamster.State.HIDING:
+			rank = 1
+		elif h.state == Hamster.State.WAITING_EXIT:
+			rank = 2
+		elif h.state == Hamster.State.AUTO_PREP or h.state == Hamster.State.AUTO_CARRY:
+			rank = 3
+		else:
+			continue
+		var d := h.global_position.distance_squared_to(old.global_position)
+		if rank < best_rank or (rank == best_rank and d < best_d):
+			best = h
+			best_rank = rank
+			best_d = d
+	return best
+
+
+func _remove_from_teams(h: Hamster) -> void:
+	for t in teams:
+		t.members.erase(h)
+
+
+func _drop_short_teams() -> void:
+	for t in teams.duplicate():
+		var alive: Array[Hamster] = []
+		for h in t.members:
+			if h.is_active():
+				alive.append(h)
+		t.members = alive
+		if t.carrier_count() < t.loot.item.min_carriers:
+			var danger := _team_in_danger(t)
+			t.cancel(danger)
+			toast("%s을(를) 들 힘이 부족해 내려놓았어요" % t.loot.item.display_name)
+
+
+func finish(escaped: bool) -> void:
+	if not running:
+		return
+	running = false
+	squad.paused = true
+	input_locked = true
+	result = MissionResult.build(stage, claimed, escaped, squad.hamsters, map.exit_rect, time_left)
+	if campaign:
+		report = Settlement.compute(result, stage, Profile.record(stage.id))
+		Profile.apply(report)
+	ended.emit(result)
+
+
+func restart() -> void:
+	if campaign:
+		leave.emit("retry")
+	else:
+		get_tree().reload_current_scene()
+
+
+func to_hq() -> void:
+	if campaign:
+		leave.emit("hq")
+	else:
+		restart()
+
+
+func toast(text: String) -> void:
+	message.emit(text)
+
+
+# --- 입력 -------------------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if hud.handle_input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if not running or input_locked:
+		return
+	if event.is_action_pressed("act"):
+		action()
+	elif event.is_action_pressed("assign"):
+		hud.open_assign(nearby_loot())
+	elif event.is_action_pressed("call"):
+		recall()
+	elif event.is_action_pressed("cancel_team"):
+		cancel_last_team()
+	elif event.is_action_pressed("treat"):
+		use_treat()
+	elif event.is_action_pressed("escape"):
+		try_escape()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+# --- 검사 -------------------------------------------------------------------
+
+## 인원 장부 + 운반팀 구성 검사 (계획서 §3.3 디버그 검사)
+func check_invariants() -> Array[String]:
+	var errors := squad.check_invariants()
+	var seen := {}
+	for t in teams:
+		for h in t.members:
+			if seen.has(h):
+				errors.append("%s is in two teams" % h.uid)
+			seen[h] = true
+			var ok := false
+			if t.is_direct():
+				ok = h.state == Hamster.State.DIRECT_PREP or h.state == Hamster.State.DIRECT_CARRY
+			else:
+				ok = h.state == Hamster.State.AUTO_PREP or h.state == Hamster.State.AUTO_CARRY
+			if not ok:
+				errors.append("%s state %s does not match its team" % [h.uid, Hamster.State.keys()[h.state]])
+	for h in squad.hamsters:
+		var carrying := h.state in [Hamster.State.DIRECT_PREP, Hamster.State.DIRECT_CARRY, Hamster.State.AUTO_PREP, Hamster.State.AUTO_CARRY]
+		if carrying and not seen.has(h):
+			errors.append("%s is carrying without a team" % h.uid)
+	if auto_team_count() > stage.max_concurrent_teams:
+		errors.append("too many auto teams")
+	var searching: Array = search.get("members", [])
+	for h in squad.hamsters:
+		if (h.state == Hamster.State.SEARCHING) != searching.has(h):
+			errors.append("%s searching state mismatch" % h.uid)
+	return errors
+
+
+# --- 자동 조종 (테스트·캡처) ------------------------------------------------
+
+## 시연·테스트 경로: 현관 → 복도 → 화장실 → 복도 → 거실
+func demo_path() -> Array[Vector2]:
+	var stops: Array[Vector2] = [map.spawn_point, Vector2(160, 690), Vector2(680, 690), Vector2(690, 330), Vector2(680, 690), Vector2(540, 1000)]
+	return path_through(stops)
+
+
+func path_through(stops: Array[Vector2], size_key := "S") -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	for i in range(1, stops.size()):
+		for p in map.nav.find_path(size_key, stops[i - 1], stops[i]):
+			out.append(p)
+	return out
+
+
+func start_autopilot(path: Array[Vector2]) -> void:
+	_autopilot = path.duplicate()
+	_autopilot_i = 0
+	leader_input.override_active = true
+
+
+func autopilot_to(target: Vector2, size_key := "S") -> void:
+	var from := squad.leader.global_position
+	var d := direct_team()
+	if d:
+		from = d.loot.global_position
+	start_autopilot(path_through([from, target], size_key))
+
+
+func is_autopiloting() -> bool:
+	return not _autopilot.is_empty()
+
+
+## 직접 운반 중이면 물건 위치를, 아니면 대장 위치를 경로에 맞춘다
+func _step_autopilot() -> void:
+	if _autopilot.is_empty():
+		return
+	var d := direct_team()
+	var pos := d.loot.global_position if d else squad.leader.global_position
+	var to := _autopilot[_autopilot_i] - pos
+	if to.length() < 4.0:
+		_autopilot_i += 1
+		if _autopilot_i >= _autopilot.size():
+			_autopilot.clear()
+			leader_input.override_vector = Vector2.ZERO
+			autopilot_finished.emit()
+			return
+		to = _autopilot[_autopilot_i] - pos
+	leader_input.override_vector = to.normalized()

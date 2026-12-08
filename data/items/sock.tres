@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/sock.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "sock"
+display_name = "양말"
+icon = ExtResource("2")
+value = 30
+min_carriers = 1
+max_carriers = 3
+base_speed = 40.0
+max_speed = 60.0
+size_class = 0

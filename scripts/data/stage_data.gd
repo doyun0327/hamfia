@@ -1,0 +1,46 @@
+class_name StageData
+extends Resource
+## 작전(스테이지) 하나. 물건 배치·목표·제한시간 (계획서 §3.1).
+
+@export var id := ""
+@export var display_name := ""
+@export var place_name := ""
+## 작전실 목록 순서
+@export var order := 1
+## 한 줄 소개 (작전실)
+@export var description := ""
+## 이 스테이지를 처음 성공하면 열리는 조건: 앞 스테이지 ID ("" = 처음부터 열림)
+@export var unlock_after := ""
+## 최초 클리어 보상 (해씨, 1회만, D28·D30)
+@export var first_clear_reward := 0
+## 제한시간 (초)
+@export var time_limit := 180.0
+## 남은 시간 이벤트: 초 → 안내 문구
+@export var time_events := {
+	60: "남은 시간 1분!",
+	30: "집사가 집 근처에 도착했어요!",
+	10: "현관문 밖에서 발소리가 들려요…",
+}
+## 필수 목표: 물건 ID → 개수
+@export var required := {}
+## 추가 수익 목표: 반출한 일반 물건 총 가치
+@export var bonus_value := 0
+@export var max_participants := 10
+## 동시에 움직일 수 있는 자동 운반팀 수 (D8). 직접 운반팀은 세지 않는다
+@export var max_concurrent_teams := 3
+## 눈에 보이는 물건: {item, pos(집는 바닥 자리), show(그림이 놓인 자리, 가구 위면 pos 와 다름)}
+@export var loot := []
+## 뒤질 곳 (가구를 열어야 안이 보인다):
+## {prop(맵 가구 id), name, crew(필요 인원), time(초), front(서는 자리), open(열린 그림 이름), hint(쪽지 문구)}
+@export var spots := []
+## 숨길 물건: {item, spots(후보 뒤질 곳 id 목록)} — 판마다 후보 중 하나에 무작위로 숨긴다
+@export var hidden := []
+## 집사의 쪽지: {pos(읽는 자리), mark(그림 표시 자리), name, about(어느 숨긴 물건의 단서인지)}
+@export var notes := []
+## 고양이 순찰 지점 (비면 기본 순찰). 지점 사이는 길찾기로 잇는다
+@export var cat_patrol := []
+## 고양이 빠르기 배율
+@export var cat_speed := 1.0
+## 이 작전에서 열려 있는 구역 (map.json rooms 이름). 비면 집 전체가 열림.
+## 열린 구역과 닫힌 구역 사이 문은 잠긴 문으로 막힌다 → 작전이 진행될수록 넓어진다
+@export var open_rooms := []

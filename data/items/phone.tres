@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/phone.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "phone"
+display_name = "휴대폰"
+icon = ExtResource("2")
+value = 300
+min_carriers = 2
+max_carriers = 4
+base_speed = 30.0
+max_speed = 50.0
+size_class = 0

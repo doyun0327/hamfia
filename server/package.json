@@ -1,0 +1,14 @@
+{
+  "name": "hamfia-mp-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HAMFIA 2-player WebSocket lobby + movement sync server",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node index.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

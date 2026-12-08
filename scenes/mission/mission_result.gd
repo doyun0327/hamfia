@@ -1,0 +1,69 @@
+class_name MissionResult
+extends RefCounted
+## 작전 결과 (계획서 §3.3). 돈 계산(정산)은 하지 않는다 — 그건 Phase 5 settlement.gd 몫.
+
+var result_id := ""
+var stage_id := ""
+var claimed: Array[ItemData] = []
+var required_met := false
+var bonus_met := false
+var escaped := false        # 탈출 버튼으로 끝냈는지 (아니면 시간 종료)
+var safe_escape := false    # 참여 햄스터 전원이 출입구 안전구역에 있었는지
+var success := false
+var stars := 0
+var participants := 0
+var safe_count := 0
+var captured_count := 0
+var total_value := 0
+var time_left := 0.0
+
+
+static func build(stage: StageData, p_claimed: Array[ItemData], p_escaped: bool, hamsters: Array[Hamster], exit_rect: Rect2, p_time_left: float) -> MissionResult:
+	var r := MissionResult.new()
+	r.result_id = "%s_%d" % [stage.id, Time.get_unix_time_from_system()]
+	r.stage_id = stage.id
+	r.claimed = p_claimed.duplicate()
+	r.escaped = p_escaped
+	r.time_left = p_time_left
+	r.required_met = required_done(stage, p_claimed)
+	for it in p_claimed:
+		if it.category == ItemData.Category.NORMAL:
+			r.total_value += it.value
+	r.bonus_met = r.total_value >= stage.bonus_value
+	r.participants = hamsters.size()
+	for h in hamsters:
+		if h.state == Hamster.State.CAPTURED:
+			r.captured_count += 1
+		elif exit_rect.has_point(h.global_position):
+			r.safe_count += 1
+	r.safe_escape = r.safe_count == r.participants
+	# 성공: 필수 목표 달성 (탈출했든 시간이 끝났든). 목표 없이 탈출하면 실패 (§31)
+	r.success = r.required_met
+	if r.success:
+		r.stars = 1
+		if r.bonus_met:
+			r.stars = 2
+			if r.safe_escape:
+				r.stars = 3
+	return r
+
+
+static func required_done(stage: StageData, p_claimed: Array[ItemData]) -> bool:
+	for id: String in stage.required:
+		var n := 0
+		for it in p_claimed:
+			if it.id == id:
+				n += 1
+		if n < int(stage.required[id]):
+			return false
+	return true
+
+
+func reason_text() -> String:
+	if captured_count == participants and participants > 0:
+		return "고양이가 모두를 붙잡았어요"
+	if success:
+		return "탈출 성공" if escaped else "시간 종료 (필수 목표는 달성)"
+	if escaped:
+		return "필수 목표 없이 탈출했어요"
+	return "제한시간 안에 필수 목표를 반출하지 못했어요"

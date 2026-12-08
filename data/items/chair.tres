@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/maps/human_house/props/chair_front.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "chair"
+display_name = "의자"
+icon = ExtResource("2")
+value = 700
+min_carriers = 7
+max_carriers = 9
+base_speed = 18.0
+max_speed = 32.0
+size_class = 2

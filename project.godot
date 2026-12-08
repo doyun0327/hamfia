@@ -1,0 +1,45 @@
+; Engine configuration file.
+; HAMFIA - 햄찌도적단
+
+config_version=5
+
+[application]
+
+config/name="HAMFIA"
+config/description="햄찌도적단 HAMFIA - 햄스터 도적단 잠입 전략 게임"
+run/main_scene="res://scenes/main/Main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+InputSetup="*res://autoload/input_setup.gd"
+EventBus="*res://autoload/event_bus.gd"
+DebugCapture="*res://autoload/debug_capture.gd"
+NetSession="*res://autoload/net_session.gd"
+Profile="*res://autoload/profile.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/aspect="keep"
+window/stretch/scale_mode="integer"
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[layer_names]
+
+2d_physics/layer_1="walls"
+2d_physics/layer_2="hamsters"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+environment/defaults/default_clear_color=Color(0.165, 0.11, 0.09, 1)
