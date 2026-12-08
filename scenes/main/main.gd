@@ -7,7 +7,7 @@ const HQ_SCENE := preload("res://scenes/hq/HQ.tscn")
 const MISSION_SCENE := preload("res://scenes/mission/Mission.tscn")
 
 
-const UI_FONT := "res://assets/fonts/ui_font.ttf"   # 갈무리11 (OFL). 웹에는 시스템 한글 글꼴이 없다
+const UI_FONT := "res://assets/fonts/NanumGothic-Regular.ttf"   # 나눔고딕 (OFL). 웹에는 시스템 한글 글꼴이 없다
 
 
 func _ready() -> void:

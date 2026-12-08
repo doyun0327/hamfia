@@ -79,9 +79,9 @@ func _ready() -> void:
 	_build_note()
 
 
-## 한글 글꼴: assets/fonts/ui_font.(ttf|otf) 가 있으면 그것 (지금은 갈무리11, OFL), 없으면 시스템 글꼴 (데스크톱만 한글이 보임)
+## 한글 글꼴: 나눔고딕 (assets/fonts, OFL). 없으면 시스템 글꼴 (데스크톱만 한글이 보임)
 func _make_font() -> Font:
-	for p in ["res://assets/fonts/ui_font.ttf", "res://assets/fonts/ui_font.otf"]:
+	for p in ["res://assets/fonts/NanumGothic-Regular.ttf"]:
 		if ResourceLoader.exists(p):
 			return load(p)
 	var sf := SystemFont.new()

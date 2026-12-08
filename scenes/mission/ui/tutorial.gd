@@ -35,7 +35,7 @@ func setup(m: Mission) -> Tutorial:
 func _ready() -> void:
 	var hud := _m.hud
 	_panel = hud._panel(Color(0.2, 0.13, 0.1, 0.92))
-	_panel.position = Vector2(456, 196)
+	_panel.position = Vector2(8, 150)   # 왼쪽 목표창 아래 (시작 자리의 대장을 가리지 않게)
 	_panel.custom_minimum_size = Vector2(176, 0)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(_panel)

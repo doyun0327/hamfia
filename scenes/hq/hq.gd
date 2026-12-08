@@ -62,7 +62,7 @@ func _ready() -> void:
 
 
 func _make_font() -> Font:
-	for p in ["res://assets/fonts/ui_font.ttf", "res://assets/fonts/ui_font.otf"]:
+	for p in ["res://assets/fonts/NanumGothic-Regular.ttf"]:
 		if ResourceLoader.exists(p):
 			return load(p)
 	var sf := SystemFont.new()
@@ -233,7 +233,7 @@ func _refresh() -> void:
 	_title.text = "햄찌 도적단 본부  |  %s (%s등급 %s)" % [rk[2], rk[0], rk[1]]
 	_box.texture = load(rank_art(Profile.rank_index()))
 	_seeds.text = "해바라기씨  %s해씨" % _comma(Profile.seeds)
-	_crew_label.text = "도적단 %d마리  |  숙소 LV.%d (최대 %d마리)" % [Profile.crew_size(), Profile.dorm_level, Profile.capacity()]
+	_crew_label.text = "도적단 %d마리 · 숙소 LV.%d (최대 %d)" % [Profile.crew_size(), Profile.dorm_level, Profile.capacity()]
 	_stats.text = "이동 속도 x%.2f\n운반 속도 x%.2f\n여는 시간 x%.2f" % [Profile.speed_mult(), Profile.carry_mult(), Profile.search_mult()]
 	for c in _crew_box.get_children():
 		c.queue_free()
