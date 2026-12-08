@@ -45,7 +45,7 @@ const BASKET_BACK := preload("res://assets/sprites/cat/cat_basket_back.png")
 const BASKET_FRONT := preload("res://assets/sprites/cat/cat_basket_front.png")
 const BASKET_META := "res://assets/sprites/cat/cat_basket.json"
 const FOOT := Vector2(44, 69)         # 칸 안 좌표 → 고양이 노드 좌표 (= -_sprite.offset)
-const HEAD_ROWS := 21                 # 바구니 안 햄스터 그림에서 보여 줄 윗부분 (나머지는 앞 테두리 뒤)
+const HEAD_ROWS := 21                 # 바구니 안 햄스터 그림에서 보여 줄 윗부분 기본값 (cat_basket.json head_rows)
 const MAX_HEADS := 3
 
 ## 바구니에 담긴 햄스터 외형 ID (잡힌 순서)
@@ -58,6 +58,8 @@ var _heads: Node2D
 var _basket_anchors: Array = []
 var _basket_behind: Array = []
 var _ham_y := 8
+var _head_rows := HEAD_ROWS
+var _head_scale := 1.0
 var _last_pos := Vector2.ZERO
 var _walk_t := 0.0
 var _idle_t := 0.0
@@ -84,6 +86,8 @@ func _build_basket() -> void:
 	_basket_anchors = meta["anchors"]
 	_basket_behind = meta["behind"]
 	_ham_y = int(meta["ham_y"])
+	_head_rows = int(meta.get("head_rows", HEAD_ROWS))
+	_head_scale = float(meta.get("head_scale", 1.0))
 	_harness = Sprite2D.new()
 	_harness.texture = HARNESS
 	_harness.hframes = 8
@@ -117,14 +121,17 @@ func carry(look_id: String) -> void:
 	for c in _heads.get_children():
 		c.queue_free()
 	var shown := carried.slice(maxi(0, carried.size() - MAX_HEADS))
-	var xs: Array = [[0], [-5, 5], [-7, 7, 0]][shown.size() - 1]
+	var sp := 5.0 * _head_scale * 2.0 if _head_scale < 1.0 else 5.0
+	var xs: Array = [[0.0], [-sp * 0.7, sp * 0.7], [-sp, sp, 0.0]][shown.size() - 1]
 	for i in shown.size():
 		var head := Sprite2D.new()
 		head.texture = HamsterLook.sheet_for(shown[i])
 		head.centered = false
 		head.region_enabled = true
-		head.region_rect = Rect2(4 * 32, 0, 32, HEAD_ROWS)   # 정면 대기 프레임 윗부분
-		head.offset = Vector2(-16 + xs[i], _ham_y - BASKET_BACK.get_size().y)
+		head.region_rect = Rect2(4 * 32, 0, 32, _head_rows)   # 정면 대기 프레임 윗부분
+		# 햄스터 그림은 16px 도트를 2배로 키운 것이라 0.5배로 줄여도 깨지지 않는다
+		head.scale = Vector2(_head_scale, _head_scale)
+		head.position = Vector2(roundf(-16.0 * _head_scale + float(xs[i])), _ham_y - BASKET_BACK.get_size().y)
 		_heads.add_child(head)
 	_place_basket()
 

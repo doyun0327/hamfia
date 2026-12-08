@@ -38,6 +38,18 @@ const CONSUMABLES := {
 	"treat": {"name": "고양이 간식", "desc": "작전 중 T로 떨어뜨리면 고양이가 6초 동안 먹느라 멈춰요", "cost": 80, "max": 5},
 }
 const STAGES := [
+	# 챕터 1: 자취생의 원룸 (계획서 §27, 대장 혼자 → 황금 손목시계 5마리)
+	"res://data/stages/room_s01.tres",
+	"res://data/stages/room_s02.tres",
+	"res://data/stages/room_s03.tres",
+	"res://data/stages/room_s04.tres",
+	"res://data/stages/room_s05.tres",
+	"res://data/stages/room_s06.tres",
+	"res://data/stages/room_s07.tres",
+	"res://data/stages/room_s08.tres",
+	"res://data/stages/room_s09.tres",
+	"res://data/stages/room_s10.tres",
+	# 챕터 2: 인간의 집 (손목시계를 얻으면 열림)
 	"res://data/stages/house_s01.tres",
 	"res://data/stages/house_s04.tres",
 	"res://data/stages/house_s02.tres",
@@ -51,6 +63,8 @@ var dorm_level := 1
 var upgrades := {}                 # 장비 ID → 단계
 var items := {}                    # 소모품 ID → 개수
 var stage_records := {}            # 스테이지 ID → {first_cleared, best_stars, clears}
+var legendary_acquired: Array[String] = []   # 금고에 넣은 전설 보물 ID (D29·D30)
+var codex := {}                    # 도감: 반출한 일반 물건 ID → 반출 횟수
 var applied_results: Array[String] = []
 
 ## 테스트는 저장 위치를 바꾸거나 저장을 끌 수 있다
@@ -69,6 +83,8 @@ func reset() -> void:
 	upgrades.clear()
 	items.clear()
 	stage_records.clear()
+	legendary_acquired.clear()
+	codex.clear()
 	applied_results.clear()
 	_commit()
 
@@ -244,6 +260,38 @@ func needed_crew(stage: StageData) -> int:
 	return need
 
 
+func has_legendary(id: String) -> bool:
+	return legendary_acquired.has(id)
+
+
+# --- 금고·도감·등급 -------------------------------------------------------------------
+
+## 금고 칸: 챕터마다 전설 보물 하나 (§30). item 이 비면 아직 만들지 않은 챕터
+const VAULT := [
+	{"chapter": 1, "place": "자취생의 원룸", "item": "gold_watch", "name": "황금 손목시계", "crew": 5},
+	{"chapter": 2, "place": "일반 가정집", "item": "", "name": "황금 텔레비전", "crew": 10},
+	{"chapter": 3, "place": "대형 마트", "item": "", "name": "황금 해바라기씨", "crew": 15},
+	{"chapter": 4, "place": "부잣집 저택", "item": "", "name": "황금 피아노", "crew": 25},
+	{"chapter": 5, "place": "왕실 보물관", "item": "", "name": "왕실의 황금 왕관", "crew": 35},
+	{"chapter": 6, "place": "박물관", "item": "", "name": "황금 햄스터상", "crew": 50},
+]
+## 도감에 싣는 일반 물건 (챕터 1 → 프로토타입 물건 순)
+const CODEX_ITEMS := ["sock", "hairpin", "coin", "wallet", "phone", "mug", "remote", "snack_box", "small_bag", "ring", "shower_puff", "laptop", "chair"]
+
+
+func codex_seen() -> Array:
+	return codex.keys()
+
+
+func rank_index() -> int:
+	return Settlement.rank_index(legendary_acquired.size())
+
+
+## [등급, 명칭, 본부 모습]
+func rank() -> Array:
+	return Settlement.RANKS[rank_index()]
+
+
 ## 정산 보고서를 한 번만 반영한다 (같은 result_id 는 무시, 계획서 §3.4)
 func apply(report: Dictionary) -> bool:
 	var rid: String = report["result_id"]
@@ -257,6 +305,11 @@ func apply(report: Dictionary) -> bool:
 		rec["first_cleared"] = true
 	rec["best_stars"] = maxi(int(rec["best_stars"]), int(report["stars"]))
 	stage_records[report["stage_id"]] = rec
+	for id: String in report.get("legendary_new", []):
+		if not legendary_acquired.has(id):
+			legendary_acquired.append(id)
+	for id: String in report.get("claimed_normal", []):
+		codex[id] = int(codex.get(id, 0)) + 1
 	_commit()
 	return true
 
@@ -272,6 +325,8 @@ func to_dict() -> Dictionary:
 		"upgrades": upgrades.duplicate(),
 		"items": items.duplicate(),
 		"stage_records": stage_records.duplicate(true),
+		"legendary_acquired": legendary_acquired.duplicate(),
+		"codex": codex.duplicate(),
 		"applied_results": applied_results.slice(-50),
 	}
 
@@ -289,6 +344,12 @@ func from_dict(d: Dictionary) -> void:
 	for k in d.get("items", {}):
 		items[str(k)] = int(d["items"][k])
 	stage_records = d.get("stage_records", {})
+	legendary_acquired.clear()
+	for id in d.get("legendary_acquired", []):
+		legendary_acquired.append(str(id))
+	codex = {}
+	for k in d.get("codex", {}):
+		codex[str(k)] = int(d["codex"][k])
 	applied_results.clear()
 	for r in d.get("applied_results", []):
 		applied_results.append(str(r))

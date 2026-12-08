@@ -1,6 +1,6 @@
 class_name HQ
 extends Control
-## 도적단 본부 (계획서 §3.5): 작전 고르기 · 동료 영입/숙소 · 장비 상점.
+## 도적단 본부 (계획서 §3.5): 작전 고르기 · 동료 영입/숙소 · 장비 상점 · 금고 · 도감.
 ## 규칙(값·조건)은 Profile 이 갖고 있고, 여기서는 보여 주고 버튼만 누른다.
 ## 640×360 화면 기준.
 
@@ -19,12 +19,19 @@ const GOOD := Color("9be08a")
 const BAD := Color("ff8a7a")
 const GOLD := Color("f7d26a")
 
-## 도적단 등급별 본부 그림 (D31). 지금은 F(종이상자)만
-const RANK_ART := {"F": "res://assets/hq/hq_rank_f.png"}
+## 도적단 등급별 본부 그림 (D31). 그림이 없는 등급은 가장 가까운 아래 등급 그림을 쓴다
+const RANK_ART := {"F": "res://assets/hq/hq_rank_f.png", "E": "res://assets/hq/hq_rank_e.png"}
 const ICONS := "res://assets/hq/shop_icons.png"
 const ICON_INDEX := {"shoes": 0, "gloves": 1, "teeth": 2, "flashlight": 3, "cart": 4, "treat": 5}
 
-const ROOM_LABELS := {"entrance": "현관", "hall": "복도", "bedroom": "침실", "bathroom": "화장실", "living": "거실", "kitchen": "주방", "study": "서재"}
+## 맵 이름 → {방 이름 → 표시 이름} (map.json 에서 한 번만 읽는다)
+var _room_labels := {}
+
+
+func _labels(p_map: String) -> Dictionary:
+	if not _room_labels.has(p_map):
+		_room_labels[p_map] = HouseMap.room_labels_of(p_map)
+	return _room_labels[p_map]
 
 var tab := "ops"
 var _font: Font
@@ -37,6 +44,8 @@ var _toast: Label
 var _toast_t := 0.0
 var _tabs := {}
 var _reset_armed := false
+var _title: Label
+var _box: TextureRect
 
 
 func _ready() -> void:
@@ -122,9 +131,9 @@ func _build() -> void:
 	add_child(top)
 	var th := HBoxContainer.new()
 	top.add_child(th)
-	var title := _label("햄찌 도적단 본부  |  종이상자 (등급 F)", 13, Color("3a2b2e"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	th.add_child(title)
+	_title = _label("", 13, Color("3a2b2e"))
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	th.add_child(_title)
 	_seeds = _label("", 13, Color("3a2b2e"))
 	th.add_child(_seeds)
 	# 왼쪽: 도적단
@@ -140,11 +149,10 @@ func _build() -> void:
 	var art := Control.new()
 	art.custom_minimum_size = Vector2(176, 104)
 	lv.add_child(art)
-	var box := TextureRect.new()
-	box.texture = load(RANK_ART["F"])
-	box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	box.position = Vector2(4, 0)
-	art.add_child(box)
+	_box = TextureRect.new()
+	_box.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_box.position = Vector2(4, 0)
+	art.add_child(_box)
 	_crew_box = HBoxContainer.new()
 	_crew_box.add_theme_constant_override("separation", -14)
 	_crew_box.position = Vector2(4, 70)
@@ -171,9 +179,9 @@ func _build() -> void:
 	tabs.position = Vector2(204, 40)
 	tabs.add_theme_constant_override("separation", 4)
 	add_child(tabs)
-	for t: Array in [["ops", "작전실"], ["crew", "동료 영입"], ["shop", "장비 상점"]]:
+	for t: Array in [["ops", "작전실"], ["crew", "동료 영입"], ["shop", "장비 상점"], ["vault", "금고"], ["codex", "도감"]]:
 		var key: String = t[0]
-		_tabs[key] = _button(t[1], func() -> void: _set_tab(key), 100, 26)
+		_tabs[key] = _button(t[1], func() -> void: _set_tab(key), 82, 26)
 		tabs.add_child(_tabs[key])
 	var right := _panel()
 	right.position = Vector2(204, 70)
@@ -211,7 +219,19 @@ func toast(text: String) -> void:
 
 # --- 갱신 -------------------------------------------------------------------
 
+## 지금 등급의 본부 그림 (없으면 아래 등급 그림)
+static func rank_art(index: int) -> String:
+	for i in range(index, -1, -1):
+		var key: String = Settlement.RANKS[i][0]
+		if RANK_ART.has(key):
+			return RANK_ART[key]
+	return RANK_ART["F"]
+
+
 func _refresh() -> void:
+	var rk := Profile.rank()
+	_title.text = "햄찌 도적단 본부  |  %s (%s등급 %s)" % [rk[2], rk[0], rk[1]]
+	_box.texture = load(rank_art(Profile.rank_index()))
 	_seeds.text = "해바라기씨  %s해씨" % _comma(Profile.seeds)
 	_crew_label.text = "도적단 %d마리  |  숙소 LV.%d (최대 %d마리)" % [Profile.crew_size(), Profile.dorm_level, Profile.capacity()]
 	_stats.text = "이동 속도 x%.2f\n운반 속도 x%.2f\n여는 시간 x%.2f" % [Profile.speed_mult(), Profile.carry_mult(), Profile.search_mult()]
@@ -226,7 +246,7 @@ func _refresh() -> void:
 		shown += 1
 	if Profile.recruits.size() > shown:
 		_crew_box.add_child(_label(" +%d" % (Profile.recruits.size() - shown), 11, GOLD))
-	for k: String in ["ops", "crew", "shop"]:
+	for k: String in ["ops", "crew", "shop", "vault", "codex"]:
 		_tabs[k].modulate = Color.WHITE if tab == k else Color(1, 1, 1, 0.6)
 	for c in _content.get_children():
 		c.queue_free()
@@ -237,6 +257,10 @@ func _refresh() -> void:
 			_build_crew()
 		"shop":
 			_build_shop()
+		"vault":
+			_build_vault()
+		"codex":
+			_build_codex()
 
 
 ## 4방향 시트의 정면 대기 프레임
@@ -274,27 +298,38 @@ func _row() -> PanelContainer:
 
 ## 열린 구역 안내: "현관, 복도, 침실 (새로 열림: 화장실)"
 func _rooms_text(st: StageData, prev: StageData) -> String:
+	var labels := _labels(st.map)
+	if prev and prev.map != st.map:
+		prev = null   # 다른 장소의 작전과는 비교하지 않는다
 	if st.open_rooms.is_empty():
-		var t := "집 전체"
+		var t := "전체"
 		if prev and not prev.open_rooms.is_empty():
 			var added: PackedStringArray = []
-			for r: String in ROOM_LABELS:
+			for r: String in labels:
 				if not prev.open_rooms.has(r):
-					added.append(ROOM_LABELS[r])
+					added.append(labels[r])
 			t += " (새로 열림: %s)" % ", ".join(added)
 		return t
 	var names: PackedStringArray = []
 	var fresh: PackedStringArray = []
 	for r: String in st.open_rooms:
-		names.append(ROOM_LABELS.get(r, r))
+		names.append(labels.get(r, r))
 		if prev and not prev.open_rooms.is_empty() and not prev.open_rooms.has(r):
-			fresh.append(ROOM_LABELS.get(r, r))
+			fresh.append(labels.get(r, r))
 	return ", ".join(names) + (" (새로 열림: %s)" % ", ".join(fresh) if not fresh.is_empty() else "")
 
 
 func _build_ops() -> void:
+	if Profile.crew_size() == 1 and Profile.seeds >= Profile.next_recruit_cost() and Profile.recruit_error(Profile.RECRUITS.keys()[0]) == "":
+		var tip := _label("도움말: 해바라기씨 %s개가 모였어요! [동료 영입] 탭에서 첫 동료를 영입하면 다음 작전은 둘이 함께 가요" % _comma(Profile.seeds), 11, GOOD)
+		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tip.custom_minimum_size = Vector2(400, 0)
+		_content.add_child(tip)
+		_tabs["crew"].modulate = Color(1.3, 1.25, 0.8)
 	var prev: StageData = null
 	for st in Profile.stage_list():
+		if prev == null or prev.chapter != st.chapter:
+			_content.add_child(_label("챕터 %d · %s" % [st.chapter, st.place_name], 12, GOLD))
 		var p := _row()
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
@@ -434,3 +469,83 @@ static func _comma(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + s + out
+
+
+# --- 금고 · 도감 -------------------------------------------------------------------
+
+## 물건 그림을 칸 크기에 맞춰. seen=false 면 검은 실루엣
+func _item_icon(it: ItemData, box: float, seen := true) -> TextureRect:
+	var tr := TextureRect.new()
+	tr.texture = it.icon
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(box, box)
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if not seen:
+		tr.modulate = Color(0, 0, 0, 0.55)
+	return tr
+
+
+## 금고 (§30): 챕터마다 전설 보물 칸. 얻은 보물만 전시, 나머지는 잠김
+func _build_vault() -> void:
+	var got := 0
+	for v: Dictionary in Profile.VAULT:
+		if v["item"] != "" and Profile.has_legendary(v["item"]):
+			got += 1
+	var head := _label("보물 금고  %d / %d  ·  전설 보물은 팔지 않아요. 금고에 넣으면 그 장소가 닫혀요" % [got, Profile.VAULT.size()], 11, GOLD)
+	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	head.custom_minimum_size = Vector2(400, 0)
+	_content.add_child(head)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	_content.add_child(grid)
+	for v: Dictionary in Profile.VAULT:
+		var owned: bool = v["item"] != "" and Profile.has_legendary(v["item"])
+		var card := _panel(Color(0.36, 0.27, 0.12, 0.95) if owned else Color(0.2, 0.15, 0.14, 0.95))
+		card.custom_minimum_size = Vector2(128, 0)
+		grid.add_child(card)
+		var cv := VBoxContainer.new()
+		card.add_child(cv)
+		cv.add_child(_label("챕터 %d · %s" % [v["chapter"], v["place"]], 10, DIM))
+		if v["item"] != "":
+			var it: ItemData = load("res://data/items/%s.tres" % v["item"])
+			cv.add_child(_item_icon(it, 40, owned))
+		else:
+			var lock := _label("잠김", 12, DIM)
+			lock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lock.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lock.custom_minimum_size = Vector2(0, 40)
+			cv.add_child(lock)
+		cv.add_child(_label(v["name"] if owned else "???", 11, GOLD if owned else DIM))
+		cv.add_child(_label("전시 중" if owned else "%d마리가 들어야 해요" % int(v["crew"]), 10, GOOD if owned else DIM))
+
+
+## 도감 (§30): 한 번이라도 반출한 일반 물건 기록
+func _build_codex() -> void:
+	var seen := 0
+	for id: String in Profile.CODEX_ITEMS:
+		if Profile.codex.has(id):
+			seen += 1
+	_content.add_child(_label("물건 도감  %d / %d" % [seen, Profile.CODEX_ITEMS.size()], 11, GOLD))
+	var grid := GridContainer.new()
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation", 5)
+	grid.add_theme_constant_override("v_separation", 5)
+	_content.add_child(grid)
+	for id: String in Profile.CODEX_ITEMS:
+		var it: ItemData = load("res://data/items/%s.tres" % id)
+		var n := int(Profile.codex.get(id, 0))
+		var card := _panel(Color(0.24, 0.17, 0.15, 0.95))
+		card.custom_minimum_size = Vector2(96, 0)
+		grid.add_child(card)
+		var cv := VBoxContainer.new()
+		card.add_child(cv)
+		cv.add_child(_item_icon(it, 28, n > 0))
+		cv.add_child(_label(it.display_name if n > 0 else "???", 11, TXT if n > 0 else DIM))
+		if n > 0:
+			cv.add_child(_label("%s해씨 · %s" % [_comma(it.value), it.carriers_text()], 9, DIM))
+			cv.add_child(_label("반출 %d번" % n, 9, GOOD))
+		else:
+			cv.add_child(_label("아직 못 훔쳤어요", 9, DIM))

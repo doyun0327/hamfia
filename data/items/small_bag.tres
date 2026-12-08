@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/small_bag.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "small_bag"
+display_name = "작은 가방"
+icon = ExtResource("2")
+value = 250
+min_carriers = 3
+max_carriers = 5
+base_speed = 24.0
+max_speed = 40.0
+size_class = 1

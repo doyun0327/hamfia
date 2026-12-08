@@ -18,6 +18,13 @@ enum SizeClass { S, M, L }
 @export var max_speed := 60.0
 ## 통로 크기 등급: S 좁은 곳, M 보통, L 넓은 통로만
 @export var size_class: SizeClass = SizeClass.S
+## 전설 보물: 처음 반출하면 한 번 받는 보상 (D29). 이미 얻은 보물을 다시 반출하면 repeat_reward
+@export var first_acquire_reward := 0
+@export var repeat_reward := 0
+
+
+func is_legendary() -> bool:
+	return category == Category.LEGENDARY
 
 
 ## 운반 속도 (자동·직접 공용). 최대 인원보다 많이 들어도 max_speed 를 넘지 않는다.

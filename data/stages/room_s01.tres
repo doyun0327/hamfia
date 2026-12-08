@@ -1,0 +1,112 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "room_s01"
+display_name = "첫 잠입"
+place_name = "자취생의 원룸"
+map = "one_room"
+chapter = 1
+order = 1
+description = "느릿느릿 고양이가 돌아다녀요. 들키지 않게 바닥의 양말을 들고 현관으로!"
+unlock_after = ""
+first_clear_reward = 270
+time_limit = 150.0
+time_events = {
+10: "현관문 밖에서 발소리가 들려요…",
+30: "자취생이 편의점에서 나왔어요!",
+60: "남은 시간 1분!"
+}
+required = {
+"sock": 1
+}
+bonus_value = 60
+max_participants = 10
+max_concurrent_teams = 3
+loot = [{
+"item": "sock",
+"pos": Vector2(290, 440),
+"show": Vector2(290, 440)
+}]
+spots = [{
+"prop": "r_laundry",
+"name": "빨래 바구니",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(489, 286),
+"open": "laundry_basket_open",
+"hint": "빨래 바구니에 섞여 들어간 것 같아…"
+}, {
+"prop": "r_dresser",
+"name": "분홍 서랍장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(85, 534),
+"open": "dresser_open",
+"hint": "분홍 서랍장 맨 윗칸에 있어."
+}, {
+"prop": "r_ns",
+"name": "알람시계 협탁",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(208, 186),
+"open": "nightstand_open",
+"hint": "침대 옆 알람시계 있는 협탁 서랍에."
+}, {
+"prop": "r_wardrobe",
+"name": "옷장",
+"crew": 2,
+"time": 2.5,
+"front": Vector2(472, 196),
+"open": "wardrobe_open",
+"hint": "큰 옷장 안, 옷 사이에 숨겨 뒀어."
+}, {
+"prop": "r_desk",
+"name": "책상 서랍",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(375, 212),
+"open": "desk_open",
+"hint": "책상 서랍 깊숙이."
+}, {
+"prop": "r_boxes",
+"name": "이사 상자",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(498, 512),
+"open": "boxes_open",
+"hint": "이사 상자, 아직 열지도 않았는데…"
+}, {
+"prop": "k_counter",
+"name": "싱크대 서랍",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(689, 438),
+"open": "counter_plain_open",
+"hint": "부엌 서랍장 아래 칸에."
+}, {
+"prop": "k_shoecab",
+"name": "신발장",
+"crew": 1,
+"time": 2.0,
+"front": Vector2(634, 514),
+"open": "shoe_cabinet_open",
+"hint": "냄새나는 신발들 틈에 끼워 뒀지 아마…"
+}]
+hidden = [{
+"item": "sock",
+"spots": ["r_laundry"]
+}]
+notes = [{
+"name": "냉장고 메모",
+"pos": Vector2(690, 446),
+"mark": Vector2(620, 398),
+"about": "sock"
+}]
+open_rooms = ["main", "kitchen"]
+cat_patrol = []
+cat_speed = 0.7
+cat = true
+tutorial = true

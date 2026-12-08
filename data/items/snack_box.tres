@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/items/snack_box.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "snack_box"
+display_name = "간식 상자"
+icon = ExtResource("2")
+value = 200
+min_carriers = 3
+max_carriers = 5
+base_speed = 26.0
+max_speed = 42.0
+size_class = 1

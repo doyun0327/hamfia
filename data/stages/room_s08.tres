@@ -1,0 +1,124 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "room_s08"
+display_name = "간식 상자"
+place_name = "자취생의 원룸"
+map = "one_room"
+chapter = 1
+order = 8
+description = "고양이가 예민해졌어요. 추격을 피해 간식 상자를 빼내요"
+unlock_after = "room_s07"
+first_clear_reward = 120
+time_limit = 170.0
+time_events = {
+10: "현관문 밖에서 발소리가 들려요…",
+30: "자취생이 편의점에서 나왔어요!",
+60: "남은 시간 1분!"
+}
+required = {
+"snack_box": 1
+}
+bonus_value = 280
+max_participants = 10
+max_concurrent_teams = 3
+loot = [{
+"item": "sock",
+"pos": Vector2(400, 420),
+"show": Vector2(400, 420)
+}, {
+"item": "coin",
+"pos": Vector2(260, 250),
+"show": Vector2(260, 250)
+}]
+spots = [{
+"prop": "k_counter",
+"name": "싱크대 서랍",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(689, 438),
+"open": "counter_plain_open",
+"hint": "부엌 서랍장 아래 칸에."
+}, {
+"prop": "r_wardrobe",
+"name": "옷장",
+"crew": 2,
+"time": 2.5,
+"front": Vector2(472, 196),
+"open": "wardrobe_open",
+"hint": "큰 옷장 안, 옷 사이에 숨겨 뒀어."
+}, {
+"prop": "r_dresser",
+"name": "분홍 서랍장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(85, 534),
+"open": "dresser_open",
+"hint": "분홍 서랍장 맨 윗칸에 있어."
+}, {
+"prop": "r_ns",
+"name": "알람시계 협탁",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(208, 186),
+"open": "nightstand_open",
+"hint": "침대 옆 알람시계 있는 협탁 서랍에."
+}, {
+"prop": "r_laundry",
+"name": "빨래 바구니",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(489, 286),
+"open": "laundry_basket_open",
+"hint": "빨래 바구니에 섞여 들어간 것 같아…"
+}, {
+"prop": "r_desk",
+"name": "책상 서랍",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(375, 212),
+"open": "desk_open",
+"hint": "책상 서랍 깊숙이."
+}, {
+"prop": "r_boxes",
+"name": "이사 상자",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(498, 512),
+"open": "boxes_open",
+"hint": "이사 상자, 아직 열지도 않았는데…"
+}, {
+"prop": "b_vanity",
+"name": "세면대 수납장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(749, 190),
+"open": "vanity_open",
+"hint": "세면대 밑 수납장에 뒀던가?"
+}, {
+"prop": "k_shoecab",
+"name": "신발장",
+"crew": 1,
+"time": 2.0,
+"front": Vector2(634, 514),
+"open": "shoe_cabinet_open",
+"hint": "냄새나는 신발들 틈에 끼워 뒀지 아마…"
+}]
+hidden = [{
+"item": "snack_box",
+"spots": ["k_counter", "r_wardrobe"]
+}]
+notes = [{
+"name": "협탁 위 쪽지",
+"pos": Vector2(240, 200),
+"mark": Vector2(208, 112),
+"about": "snack_box"
+}]
+open_rooms = []
+cat_patrol = [Vector2(300, 450), Vector2(480, 330), Vector2(120, 340), Vector2(740, 440), Vector2(760, 220)]
+cat_speed = 1.2
+cat = true
+tutorial = false

@@ -77,7 +77,7 @@ func _ready() -> void:
 	_build_note()
 
 
-## 한글 글꼴: assets/fonts/ui_font.(ttf|otf) 가 있으면 그것, 없으면 시스템 글꼴 (데스크톱만 한글이 보임)
+## 한글 글꼴: assets/fonts/ui_font.(ttf|otf) 가 있으면 그것 (지금은 갈무리11, OFL), 없으면 시스템 글꼴 (데스크톱만 한글이 보임)
 func _make_font() -> Font:
 	for p in ["res://assets/fonts/ui_font.ttf", "res://assets/fonts/ui_font.otf"]:
 		if ResourceLoader.exists(p):
@@ -727,6 +727,20 @@ func _show_result(r: MissionResult) -> void:
 				var extra := _label("%s +%s" % [line[0], _comma(int(line[1]))], 11, GOOD)
 				extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				v.add_child(extra)
+		var ri := int(_m.report.get("rank_up", -1))
+		if ri >= 0:
+			var rk: Array = Settlement.RANKS[ri]
+			var up := _label("도적단 승급! %s등급 「%s」 — 본부가 %s(으)로 바뀌어요" % [rk[0], rk[1], rk[2]], 12, GOLD)
+			up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(up)
+		var fresh: Array = _m.report.get("codex_new", [])
+		if not fresh.is_empty():
+			var names: PackedStringArray = []
+			for id: String in fresh:
+				names.append(_m.item(id).display_name)
+			var cx := _label("도감에 새로 등록: %s" % ", ".join(names), 11, DIM)
+			cx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(cx)
 		row.add_child(_button("본부로 Enter", func() -> void: _m.to_hq(), 140, 32))
 		row.add_child(_button("다시 하기 R", func() -> void: _m.restart(), 120, 32))
 	else:

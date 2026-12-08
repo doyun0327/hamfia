@@ -119,6 +119,8 @@ func _p3_shop() -> void:
 
 func _p4_unlock() -> void:
 	Profile.reset()
+	# 인간의 집은 챕터 1(원룸) 손목시계 뒤에 열린다
+	Profile.stage_records["room_s10"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
 	_expect(Profile.is_unlocked(S1) and not Profile.is_unlocked(S2), "P4: only stage 1 open at start")
 	Profile.apply(Settlement.compute(_result(S1, ["sock"], true, "u1"), S1, Profile.record(S1.id)))
 	_expect(Profile.is_unlocked(S4) and not Profile.is_unlocked(S2), "P4: 빨래하는 날 opens after stage 1, stage 2 still locked")
@@ -253,7 +255,7 @@ func _p10_stages() -> void:
 	var ids: Array[String] = []
 	for st in Profile.stage_list():
 		ids.append(st.id)
-	_expect(ids == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03"], "P10: stage order %s" % [ids])
+	_expect(ids.slice(10) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03"], "P10: stage order %s" % [ids])
 	Profile.reset()
 	var m := await _campaign(S5, true)
 	_expect(is_equal_approx(float(m.cat.get("speed_mult")), 1.15), "P10: 부엌 털이 cat should be faster")

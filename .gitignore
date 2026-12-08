@@ -11,3 +11,5 @@ Thumbs.db
 .DS_Store
 # Backup snapshots
 /backup/
+# Python
+__pycache__/

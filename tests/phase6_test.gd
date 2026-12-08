@@ -1,0 +1,287 @@
+extends Node
+## Phase 6 자동 검증: 챕터 1 자취생의 원룸 (맵 + 스테이지 10개) (화면 없이 실행)
+##   Godot --headless --path . --fixed-fps 60 res://tests/Phase6Test.tscn
+## 저장 파일은 건드리지 않는다 (Profile.autosave = false).
+##  Q1 작전 목록: 원룸 1~10 → 인간의 집. 새 게임은 원룸 1만 열림, 인간의 집은 손목시계(10) 성공 뒤. 필요 인원 1,1,1,2,2,3,2,3,3,5
+##  Q2 맵·길: 스테이지마다 물건·뒤질 곳·쪽지·순찰 지점이 열린 구역에 있고, 출입구까지 물건 크기대로 지나갈 길이 있음
+##  Q3 경제 (계획서 §5.3 검증 1~5): 필수 목표만 하고 돈이 되면 바로 영입 → 재도전 없이 스테이지마다 필요 인원 충족,
+##     손목시계는 LV.1 5마리 전원. 최초 획득 1,500 + 금고 기록, 다시 하면 반복 500 (최초 보상 중복 없음)
+##  Q4 실제 작전: 원룸 1, 대장 혼자 양말을 출입구로 → 성공, 300해씨, 2번 열림 (1번부터 느린 고양이)
+##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
+##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
+##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
+
+const MISSION := preload("res://scenes/mission/Mission.tscn")
+const ROOM_STAGES := ["room_s01", "room_s02", "room_s03", "room_s04", "room_s05", "room_s06", "room_s07", "room_s08", "room_s09", "room_s10"]
+const NEED := [1, 1, 1, 2, 2, 3, 2, 3, 3, 5]
+const RECRUIT_ORDER := ["golden", "white", "gray", "black", "cream", "cocoa", "orange", "silver", "choco"]
+
+var _fails: Array[String] = []
+
+
+func _ready() -> void:
+	Profile.autosave = false
+	_q1_list()
+	await _q2_paths()
+	_q3_economy()
+	await _q4_first_mission()
+	await _q5_watch()
+	print("")
+	if _fails.is_empty():
+		print("PHASE6 TEST: PASS")
+	else:
+		print("PHASE6 TEST: FAIL")
+		for f in _fails:
+			print("  - " + f)
+	get_tree().quit(0 if _fails.is_empty() else 1)
+
+
+func _fail(msg: String) -> void:
+	_fails.append(msg)
+	print("  FAIL " + msg)
+
+
+func _expect(cond: bool, msg: String) -> void:
+	if not cond:
+		_fail(msg)
+
+
+func _stage(id: String) -> StageData:
+	return load("res://data/stages/%s.tres" % id)
+
+
+func _item(id: String) -> ItemData:
+	return load("res://data/items/%s.tres" % id)
+
+
+func _q1_list() -> void:
+	Profile.reset()
+	var ids: Array[String] = []
+	for st in Profile.stage_list():
+		ids.append(st.id)
+	_expect(ids.slice(0, 10) == Array(ROOM_STAGES, TYPE_STRING, "", null), "Q1: chapter 1 should come first: %s" % [ids])
+	_expect(ids.size() == 15 and ids[10] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
+	_expect(Profile.is_unlocked(_stage("room_s01")) and not Profile.is_unlocked(_stage("room_s02")), "Q1: only room 1 open at start")
+	_expect(not Profile.is_unlocked(_stage("house_s01")), "Q1: house locked at start")
+	var needs: Array[int] = []
+	for id: String in ROOM_STAGES:
+		var st := _stage(id)
+		needs.append(Profile.needed_crew(st))
+		_expect(st.map == "one_room" and st.chapter == 1, "Q1: %s should use the one-room map" % id)
+	_expect(needs == Array(NEED, TYPE_INT, "", null), "Q1: needed crew %s" % [needs])
+	_expect(_stage("room_s01").cat and _stage("room_s01").cat_speed < _stage("room_s02").cat_speed, "Q1: a slow cat from the very first mission")
+	Profile.stage_records["room_s10"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
+	_expect(Profile.is_unlocked(_stage("house_s01")), "Q1: house opens after the gold watch")
+	print("[Q1] stages: %s ... (%d) need %s" % [ids.slice(0, 3), ids.size(), needs])
+
+
+## 작전 하나 띄우기 (고양이 끔, 동료 9마리)
+func _open(st: StageData, crew := 9, cat := false) -> Mission:
+	var m: Mission = MISSION.instantiate()
+	m.stage = st
+	m.follower_count = crew
+	m.loot_seed = 3
+	m.cat_enabled = cat
+	add_child(m)
+	await get_tree().physics_frame
+	return m
+
+
+func _close(m: Mission) -> void:
+	m.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func _q2_paths() -> void:
+	var checked := 0
+	for id: String in ROOM_STAGES:
+		var st := _stage(id)
+		var m := await _open(st, 9, true)
+		_expect(m.cat != null and is_equal_approx(float(m.cat.get("speed_mult")), st.cat_speed), "Q2 %s: cat should patrol (x%.2f)" % [id, st.cat_speed])
+		_expect(m.map.map_name == "one_room" and m.map.size == Vector2(26 * 32, 19 * 32), "Q2 %s: one-room map should be loaded" % id)
+		_expect(m.map.props.has("r_bed") and m.map.props.has("k_shoecab"), "Q2 %s: furniture should be built" % id)
+		var nav := m.map.nav
+		var exit := m.exit_target()
+		_expect(not nav.find_path("S", m.map.spawn_point, exit).is_empty(), "Q2 %s: spawn → exit" % id)
+		# 보이는 물건: 열린 구역에 있고 출입구까지 그 크기로 지나갈 길
+		var counts := {}
+		for l in m.loots:
+			counts[l.item.id] = int(counts.get(l.item.id, 0)) + 1
+			_expect(not nav.find_path("S", m.map.spawn_point, l.global_position).is_empty(), "Q2 %s: reach %s at %s" % [id, l.item.id, l.global_position])
+			_expect(not nav.find_path(l.item.size_key(), l.global_position, exit).is_empty(), "Q2 %s: carry %s (%s) to exit" % [id, l.item.id, l.item.size_key()])
+			checked += 1
+		# 숨긴 물건: 그 자리에 서서 열 수 있고, 꺼낸 물건을 그 크기로 옮길 길
+		for sp in m.spots:
+			if sp.has_meta("locked"):
+				continue
+			_expect(not nav.find_path("S", m.map.spawn_point, sp.front).is_empty(), "Q2 %s: reach spot %s at %s" % [id, sp.id, sp.front])
+			if sp.content != "":
+				counts[sp.content] = int(counts.get(sp.content, 0)) + 1
+				var it := m.item(sp.content)
+				_expect(not nav.find_path(it.size_key(), sp.front, exit).is_empty(), "Q2 %s: carry hidden %s (%s) from %s" % [id, it.id, it.size_key(), sp.id])
+				_expect(sp.crew <= NEED[ROOM_STAGES.find(id)] + (0 if id == "room_s01" else 1), "Q2 %s: %s needs %d to open — too many for this point in the campaign" % [id, sp.id, sp.crew])
+			checked += 1
+		for id_req: String in st.required:
+			_expect(int(counts.get(id_req, 0)) >= int(st.required[id_req]), "Q2 %s: required %s x%d should exist (found %d)" % [id, id_req, int(st.required[id_req]), int(counts.get(id_req, 0))])
+		_expect(m.notes.size() == st.notes.size(), "Q2 %s: all notes in open rooms" % id)
+		for n in m.notes:
+			_expect(not nav.find_path("S", m.map.spawn_point, n.global_position).is_empty(), "Q2 %s: reach note %s" % [id, n.display_name])
+		for p: Vector2 in (st.cat_patrol if not st.cat_patrol.is_empty() else m.map.patrol):
+			_expect(m.map.is_open(p) and not nav.find_path("M", m.map.spawn_point, p).is_empty(), "Q2 %s: cat patrol point %s" % [id, p])
+		_expect(m.check_invariants().is_empty(), "Q2 %s: invariants %s" % [id, m.check_invariants()])
+		await _close(m)
+	print("[Q2] 10 stages, %d loot/spot paths checked" % checked)
+
+
+func _q3_economy() -> void:
+	Profile.reset()
+	var log: PackedStringArray = []
+	var hired := 0
+	for i in ROOM_STAGES.size():
+		var st := _stage(ROOM_STAGES[i])
+		# 다음 작전 전에 돈이 되면 바로 영입 (숙소 LV.1 = 대장 포함 5마리)
+		while Profile.crew_size() < Profile.capacity() and Profile.seeds >= Profile.next_recruit_cost():
+			_expect(Profile.recruit(RECRUIT_ORDER[hired]), "Q3: recruit %s" % RECRUIT_ORDER[hired])
+			hired += 1
+		_expect(Profile.is_unlocked(st), "Q3: %s should be unlocked" % st.id)
+		_expect(Profile.crew_size() >= Profile.needed_crew(st), "Q3: %s needs %d but crew is %d (seeds %d)" % [st.id, Profile.needed_crew(st), Profile.crew_size(), Profile.seeds])
+		var items: Array[String] = []
+		for id: String in st.required:
+			for k in int(st.required[id]):
+				items.append(id)
+		var rep := Settlement.compute(_result(st, items, "e%d" % i), st, Profile.record(st.id), Profile.legendary_acquired, Profile.codex_seen())
+		_expect(int(rep["rank_up"]) == (1 if st.id == "room_s10" else -1), "Q3: rank up only on the watch (%s: %d)" % [st.id, int(rep["rank_up"])])
+		if st.id == "room_s01":
+			_expect(rep["codex_new"] == ["sock"], "Q3: sock should be new in the codex")
+		Profile.apply(rep)
+		log.append("%d:%d/%d" % [i + 1, Profile.crew_size(), Profile.seeds])
+	_expect(Profile.crew_size() == 5, "Q3: 5 hamsters (LV.1 full) for the watch, got %d" % Profile.crew_size())
+	_expect(Profile.has_legendary("gold_watch"), "Q3: gold watch should be in the vault")
+	_expect(Profile.rank()[0] == "E" and HQ.rank_art(Profile.rank_index()).ends_with("hq_rank_e.png"), "Q3: rank E with the hideout art (%s)" % [Profile.rank()])
+	_expect(int(Profile.codex.get("coin", 0)) == 3 and int(Profile.codex.get("wallet", 0)) == 2 and not Profile.codex.has("gold_watch"), "Q3: codex counts %s" % [Profile.codex])
+	var saved := Profile.to_dict()
+	var keep_seeds := Profile.seeds
+	Profile.reset()
+	Profile.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	_expect(Profile.seeds == keep_seeds and Profile.rank()[0] == "E" and int(Profile.codex.get("coin", 0)) == 3, "Q3: vault/codex/rank survive save")
+	_expect(Profile.seeds >= 1500, "Q3: after chapter 1 the dorm LV.2 (1,500) should be affordable, seeds %d" % Profile.seeds)
+	var before := Profile.seeds
+	var st10 := _stage("room_s10")
+	var again := Settlement.compute(_result(st10, ["gold_watch"], "e10b"), st10, Profile.record(st10.id), Profile.legendary_acquired)
+	_expect(int(again["rank_up"]) == -1, "Q3: no second rank up")
+	_expect(int(again["total"]) == 500 and not again["first_clear"] and (again["legendary_new"] as Array).is_empty(), "Q3: second watch = repeat 500 only (%s)" % [again["lines"]])
+	Profile.apply(again)
+	_expect(Profile.seeds == before + 500, "Q3: repeat reward applied once")
+	_expect(not Profile.apply(again), "Q3: same result must not apply twice")
+	print("[Q3] economy (stage:crew/seeds): %s, after repeat %d" % [" ".join(log), Profile.seeds])
+
+
+func _result(stage: StageData, items: Array[String], rid: String) -> MissionResult:
+	var r := MissionResult.new()
+	r.result_id = rid
+	r.stage_id = stage.id
+	for id in items:
+		var it := _item(id)
+		r.claimed.append(it)
+		if not it.is_legendary():
+			r.total_value += it.value
+	r.success = true
+	r.required_met = true
+	r.stars = 1
+	return r
+
+
+func _go(m: Mission, target: Vector2, size_key := "S", max_s := 60.0) -> bool:
+	m.autopilot_to(target, size_key)
+	var f := 0
+	while m.is_autopiloting() and f < int(max_s * 60):
+		await get_tree().physics_frame
+		f += 1
+	return not m.is_autopiloting()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _q4_first_mission() -> void:
+	Profile.reset()
+	var m: Mission = MISSION.instantiate()
+	m.setup_campaign(_stage("room_s01"))
+	m.loot_seed = 1
+	m.cat_enabled = false   # 경로·정산만 본다 (고양이는 Q1·Q2에서 확인)
+	add_child(m)
+	await get_tree().physics_frame
+	_expect(m.squad.hamsters.size() == 1, "Q4: leader alone")
+	var tut: Tutorial = m.world.get_node_or_null("Tutorial")
+	_expect(tut != null and tut.step == 0, "Q4: tutorial should start at step 1")
+	var seen_steps: Array[int] = []
+	var track := func() -> void:
+		if tut and not seen_steps.has(tut.step):
+			seen_steps.append(tut.step)
+	get_tree().physics_frame.connect(track)
+	var sock: Loot = null
+	for l in m.loots:
+		if l.item.id == "sock":
+			sock = l
+	await _go(m, sock.global_position + Vector2(0, sock.radius + 8))
+	_expect(m.nearby_loot() == sock, "Q4: leader at the sock")
+	_expect(m.start_direct(sock), "Q4: lift the sock alone")
+	await _go(m, m.exit_target(), "S", 90.0)
+	await _frames(30)
+	_expect(m.claimed_count("sock") == 1, "Q4: sock delivered")
+	get_tree().physics_frame.disconnect(track)
+	_expect(seen_steps == [0, 1, 2, 3, 4], "Q4: tutorial steps in order %s" % [seen_steps])
+	m.try_escape()
+	_expect(m.result != null and m.result.success, "Q4: success")
+	_expect(Profile.seeds == 300, "Q4: settlement 300 (seeds %d)" % Profile.seeds)
+	_expect(Profile.is_unlocked(_stage("room_s02")), "Q4: room 2 unlocks")
+	print("[Q4] first mission: success=%s report=%s seeds=%d" % [m.result.success if m.result else false, m.report.get("lines"), Profile.seeds])
+	await _close(m)
+
+
+func _q5_watch() -> void:
+	Profile.reset()
+	Profile.seeds = 99999
+	for look in RECRUIT_ORDER.slice(0, 4):
+		Profile.recruit(look)
+	var m: Mission = MISSION.instantiate()
+	m.setup_campaign(_stage("room_s10"))
+	m.loot_seed = 5
+	m.cat_enabled = false
+	add_child(m)
+	await get_tree().physics_frame
+	_expect(m.squad.hamsters.size() == 5, "Q5: 5 hamsters")
+	var sp := m.spot_with("gold_watch")
+	_expect(sp != null, "Q5: the watch should be hidden somewhere")
+	if sp == null:
+		await _close(m)
+		return
+	await _go(m, sp.front)
+	await _frames(60)
+	_expect(m.start_search(sp), "Q5: open %s" % sp.id)
+	for i in 60 * 10:
+		await get_tree().physics_frame
+		if sp.opened:
+			break
+	await _frames(60)
+	var watch := m.nearby_loot()
+	if watch == null or watch.item.id != "gold_watch":
+		for l in m.loots:
+			if l.item.id == "gold_watch":
+				watch = l
+		await _go(m, watch.global_position + Vector2(0, watch.radius + 8))
+	_expect(watch != null and watch.item.is_legendary(), "Q5: the gold watch came out")
+	_expect(m.start_direct(watch), "Q5: 5 hamsters lift the watch (power %d)" % m.direct_power())
+	await _go(m, m.exit_target(), "M", 120.0)
+	await _frames(60)
+	_expect(m.claimed_count("gold_watch") == 1, "Q5: watch delivered")
+	m.try_escape()
+	_expect(m.result != null and m.result.success, "Q5: success")
+	var lines: Array = m.report.get("lines", [])
+	_expect(lines.any(func(l: Array) -> bool: return int(l[1]) == 1500), "Q5: legendary first reward 1,500 in %s" % [lines])
+	_expect(Profile.has_legendary("gold_watch"), "Q5: watch in the vault")
+	print("[Q5] watch from %s: success=%s report=%s" % [sp.id, m.result.success if m.result else false, lines])
+	await _close(m)

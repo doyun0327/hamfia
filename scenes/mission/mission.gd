@@ -106,6 +106,7 @@ func _ready() -> void:
 	if DebugCapture.has_arg("time"):
 		stage = stage.duplicate()
 		stage.time_limit = float(DebugCapture.get_arg("time"))
+	map.use_map(stage.map)   # 원룸/인간의 집 (가구를 World 에 넣기 전에)
 	leader_input.joystick = joystick
 	if speed_mult != 1.0:
 		tuning = tuning.duplicate()
@@ -124,6 +125,8 @@ func _ready() -> void:
 	time_left = stage.time_limit
 	running = true
 	hud.bind(self)
+	if stage.tutorial:
+		world.add_child(Tutorial.new().setup(self))
 	toast("작전 시작! 필수 목표: %s" % required_text())
 	if not stage.open_rooms.is_empty():
 		var names: PackedStringArray = []
@@ -576,7 +579,7 @@ func _open_spot() -> void:
 		(sp.get_meta("glint") as Node).queue_free()
 		sp.remove_meta("glint")
 	if sp.prop:
-		var tex: Texture2D = load(HouseMap.DIR + "props/%s.png" % sp.open_texture)
+		var tex: Texture2D = map.prop_texture(sp.open_texture)
 		if tex:
 			sp.prop.set_open_texture(tex)
 	for h in members:
@@ -706,20 +709,15 @@ func on_team_finished(t: CarryTeam, it: ItemData, delivered: bool) -> void:
 
 
 func _spawn_cat() -> void:
-	if not cat_enabled:
+	if not cat_enabled or not stage.cat:
 		return
 	cat = CAT_SCRIPT.new()
 	cat.name = "Cat"
 	world.add_child(cat)   # 가구·햄스터와 발밑 y 순서로 겹친다
-	var points: Array[Vector2] = [
-		Vector2(420, 980), Vector2(760, 900), Vector2(520, 700),
-		Vector2(1000, 940), Vector2(340, 540),
-	]
-	if not stage.cat_patrol.is_empty():
-		points.clear()
-		for p: Vector2 in stage.cat_patrol:
-			points.append(p)
-		points = _patrol_loop(points)
+	var points: Array[Vector2] = []
+	for p: Vector2 in (stage.cat_patrol if not stage.cat_patrol.is_empty() else map.patrol):
+		points.append(p)
+	points = _patrol_loop(points)
 	cat.call("setup", points, map.exit_rect)
 	cat.set("speed_mult", stage.cat_speed)
 	cat.connect("alert", _on_cat_alert)
@@ -779,10 +777,7 @@ func _on_cat_alert(level: String) -> void:
 
 
 func nearest_hide(from: Vector2) -> Vector2:
-	var spots: Array[Vector2] = [
-		Vector2(map.exit_rect.get_center()),
-		Vector2(220, 250), Vector2(640, 980), Vector2(1080, 980), Vector2(900, 280),
-	]
+	var spots := map.hide_spots
 	var best := spots[0]
 	var best_d := from.distance_squared_to(best)
 	for s in spots:
@@ -888,7 +883,7 @@ func finish(escaped: bool) -> void:
 	input_locked = true
 	result = MissionResult.build(stage, claimed, escaped, squad.hamsters, map.exit_rect, time_left)
 	if campaign:
-		report = Settlement.compute(result, stage, Profile.record(stage.id))
+		report = Settlement.compute(result, stage, Profile.record(stage.id), Profile.legendary_acquired, Profile.codex_seen())
 		Profile.apply(report)
 	ended.emit(result)
 

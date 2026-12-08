@@ -1,21 +1,34 @@
 class_name HouseMap
 extends Node2D
-## 인간의 집 맵 (Chapter 2 일반 가정집). assets/maps/human_house/map.json 을 읽어 만든다.
+## 작전 맵. assets/maps/<map_name>/map.json 을 읽어 만든다.
+## 인간의 집(human_house, Chapter 2)과 자취생의 원룸(one_room, Chapter 1)이 같은 형식을 쓴다.
+## 원룸은 인간의 집 타일셋·가구 그림을 빌려 쓴다 (map.json "asset_dir").
 ## - 이 노드: 바닥·벽 타일, 벽 장식, 깔개, 가구 그림자, 출입구 표시 (항상 맨 아래)
 ## - 가구·소품: HouseProp 으로 World(y-sort)에 넣는다 (build_props)
 ## - 충돌: 벽 타일 + 가구 발밑 상자 (밑으로 지나갈 수 있는 가구는 다리만)
 ## - 경로: NavGrid (S/M/L)
-## 맵 그림·배치는 tools/house_art/build_map.py 가 만든다. 여기서는 읽기만 한다.
+## 맵 그림·배치는 tools/house_art/build_map.py, tools/one_room/build_map.py 가 만든다. 여기서는 읽기만 한다.
 
+const MAPS_DIR := "res://assets/maps/"
 const DIR := "res://assets/maps/human_house/"
 const EXIT_COLOR := Color(0.45, 0.95, 0.55)
 
+## 맵 폴더 이름 (Mission 은 스테이지의 map 으로 use_map() 을 부른다)
+@export var map_name := "human_house"
+
 var data: Dictionary
+var dir := DIR
+## 타일셋·가구 그림이 있는 폴더 (원룸은 인간의 집 그림을 빌려 쓴다)
+var asset_dir := DIR
 var tile_size := 32
 var size := Vector2.ZERO
-## 출입구 안전구역: 현관 매트 (현관문 바로 안쪽)
+## 출입구 안전구역: 현관 매트 (현관문 바로 안쪽). map.json "exit_rect" 가 없으면 인간의 집 값
 var exit_rect := Rect2(112, 1064, 96, 84)
 var spawn_point := Vector2(160, 1040)
+## 고양이에게 들켰을 때 숨는 곳 (첫 번째는 출입구)
+var hide_spots: Array[Vector2] = []
+## 스테이지에 순찰 지점이 없을 때 고양이 기본 순찰
+var patrol: Array[Vector2] = []
 var nav := NavGrid.new()
 
 var _tileset: Texture2D
@@ -27,29 +40,79 @@ var _pulse := 0.0
 
 
 func _ready() -> void:
+	_setup()
+
+
+## 다른 맵으로 바꾼다 (작전 시작 때 한 번, 가구를 World 에 넣기 전에)
+func use_map(p_name: String) -> void:
+	if p_name == "" or p_name == map_name:
+		return
+	map_name = p_name
+	if has_node("Walls"):
+		var w := get_node("Walls")
+		remove_child(w)
+		w.free()
+	_tex.clear()
+	_setup()
+	queue_redraw()
+
+
+func _setup() -> void:
 	_load()
 	_build_collision()
 	nav.build(size, _solids)
 
 
 func _load() -> void:
-	var f := FileAccess.open(DIR + "map.json", FileAccess.READ)
+	dir = MAPS_DIR + map_name + "/"
+	var f := FileAccess.open(dir + "map.json", FileAccess.READ)
 	if f == null:
-		push_error("HouseMap: cannot open map.json (%s)" % error_string(FileAccess.get_open_error()))
+		push_error("HouseMap: cannot open %smap.json (%s)" % [dir, error_string(FileAccess.get_open_error())])
 		return
 	data = JSON.parse_string(f.get_as_text())
+	asset_dir = data.get("asset_dir", dir)
 	tile_size = int(data["tile_size"])
 	size = Vector2(float(data["width"]) * tile_size, float(data["height"]) * tile_size)
-	_tileset = load(DIR + data["tileset"]["image"])
-	_shadows = load(DIR + data["shadows"])
+	_tileset = load(asset_dir + data["tileset"]["image"])
+	_shadows = load(dir + data["shadows"])
 	for o: Dictionary in data["objects"]:
-		var path: String = DIR + o["sprite"]
+		var path: String = asset_dir + o["sprite"]
 		if not _tex.has(path):
 			_tex[path] = load(path)
+	if data.has("exit_rect"):
+		var e: Array = data["exit_rect"]
+		exit_rect = Rect2(float(e[0]), float(e[1]), float(e[2]), float(e[3]))
+	if data.has("spawn"):
+		spawn_point = Vector2(float(data["spawn"][0]), float(data["spawn"][1]))
+	hide_spots = [exit_rect.get_center()]
+	for p: Array in data.get("hide_spots", [[220, 250], [640, 980], [1080, 980], [900, 280]]):
+		var v := Vector2(float(p[0]), float(p[1]))
+		if not exit_rect.has_point(v):
+			hide_spots.append(v)
+	patrol.clear()
+	for p: Array in data.get("patrol", [[420, 980], [760, 900], [520, 700], [1000, 940], [340, 540]]):
+		patrol.append(Vector2(float(p[0]), float(p[1])))
 
 
 func texture_of(o: Dictionary) -> Texture2D:
-	return _tex[DIR + o["sprite"]]
+	return _tex[asset_dir + o["sprite"]]
+
+
+## 가구 그림 (열린 그림 등): props/<name>.png
+func prop_texture(p_name: String) -> Texture2D:
+	return load(asset_dir + "props/%s.png" % p_name)
+
+
+## 맵 방 이름 → 표시 이름 (본부 작전실이 맵을 띄우지 않고 읽는다)
+static func room_labels_of(p_map: String) -> Dictionary:
+	var out := {}
+	var text := FileAccess.get_file_as_string(MAPS_DIR + p_map + "/map.json")
+	if text == "":
+		return out
+	var d: Dictionary = JSON.parse_string(text)
+	for k: String in d.get("rooms", {}):
+		out[k] = d["rooms"][k]["label"]
+	return out
 
 
 ## 가구·소품을 y-sort 노드(World)에 만든다. Mission 이 호출한다.
@@ -183,8 +246,9 @@ func _draw_closed_doors(art: Node2D) -> void:
 	var cols := int(data["tileset"]["columns"])
 	var walls: Array = data["layers"]["walls"]
 	# 벽 윗면 그림은 이웃 벽과 같은 모양 타일을 빌려 쓴다
-	var cap_h := int(walls[16][3])
-	var cap_v := int(walls[5][16])
+	var caps: Dictionary = data.get("cap_tiles", {})
+	var cap_h := int(caps["h"]) if caps.has("h") else int(walls[16][3])
+	var cap_v := int(caps["v"]) if caps.has("v") else int(walls[5][16])
 	for d in closed_doors:
 		var cap_id := cap_v if d["vertical"] else cap_h
 		for c: Vector2i in d["caps"]:

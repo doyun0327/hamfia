@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = "house_s03"
 display_name = "노트북 대작전"
-order = 5
+order = 15
 description = "노트북은 다섯 마리가 힘을 합쳐야 들 수 있어요"
 unlock_after = "house_s05"
 first_clear_reward = 300

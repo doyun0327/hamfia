@@ -5,6 +5,10 @@ extends Resource
 @export var id := ""
 @export var display_name := ""
 @export var place_name := ""
+## 맵 폴더 이름 (assets/maps/<map>/map.json): "one_room" 자취생의 원룸(챕터 1), "human_house" 인간의 집
+@export var map := "human_house"
+## 챕터 번호 (작전실에서 장소별로 묶어 보여 준다)
+@export var chapter := 2
 ## 작전실 목록 순서
 @export var order := 1
 ## 한 줄 소개 (작전실)
@@ -41,6 +45,10 @@ extends Resource
 @export var cat_patrol := []
 ## 고양이 빠르기 배율
 @export var cat_speed := 1.0
+## 고양이가 나오는지 (챕터 1 첫 작전은 이동·운반만 배우도록 고양이 없음)
+@export var cat := true
+## 첫 작전 튜토리얼 (이동 → 물건 → 직접 운반 → 반출 → 탈출 안내)
+@export var tutorial := false
 ## 이 작전에서 열려 있는 구역 (map.json rooms 이름). 비면 집 전체가 열림.
 ## 열린 구역과 닫힌 구역 사이 문은 잠긴 문으로 막힌다 → 작전이 진행될수록 넓어진다
 @export var open_rooms := []
