@@ -128,11 +128,6 @@ func _ready() -> void:
 	if stage.tutorial:
 		world.add_child(Tutorial.new().setup(self))
 	toast("작전 시작! 필수 목표: %s" % required_text())
-	if not stage.open_rooms.is_empty():
-		var names: PackedStringArray = []
-		for r: String in stage.open_rooms:
-			names.append(map.room_label(r))
-		toast("이번엔 %s만 열려 있어요. 잠긴 문은 다음 작전에서 열려요" % ", ".join(names))
 	if DebugCapture.has_arg("autopilot"):
 		start_autopilot(demo_path())
 	elif DebugCapture.has_arg("demo"):

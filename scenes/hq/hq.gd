@@ -24,15 +24,6 @@ const RANK_ART := {"F": "res://assets/hq/hq_rank_f.png", "E": "res://assets/hq/h
 const ICONS := "res://assets/hq/shop_icons.png"
 const ICON_INDEX := {"shoes": 0, "gloves": 1, "teeth": 2, "flashlight": 3, "cart": 4, "treat": 5}
 
-## 맵 이름 → {방 이름 → 표시 이름} (map.json 에서 한 번만 읽는다)
-var _room_labels := {}
-
-
-func _labels(p_map: String) -> Dictionary:
-	if not _room_labels.has(p_map):
-		_room_labels[p_map] = HouseMap.room_labels_of(p_map)
-	return _room_labels[p_map]
-
 var tab := "ops"
 var _font: Font
 var _seeds: Label
@@ -234,7 +225,15 @@ func _refresh() -> void:
 	_box.texture = load(rank_art(Profile.rank_index()))
 	_seeds.text = "해바라기씨  %s해씨" % _comma(Profile.seeds)
 	_crew_label.text = "도적단 %d마리 · 숙소 LV.%d (최대 %d)" % [Profile.crew_size(), Profile.dorm_level, Profile.capacity()]
-	_stats.text = "이동 속도 x%.2f\n운반 속도 x%.2f\n여는 시간 x%.2f" % [Profile.speed_mult(), Profile.carry_mult(), Profile.search_mult()]
+	# 장비로 바뀐 것만 보여 준다
+	var stats: PackedStringArray = []
+	if Profile.speed_mult() != 1.0:
+		stats.append("이동 속도 x%.2f" % Profile.speed_mult())
+	if Profile.carry_mult() != 1.0:
+		stats.append("운반 속도 x%.2f" % Profile.carry_mult())
+	if Profile.search_mult() != 1.0:
+		stats.append("여는 시간 x%.2f" % Profile.search_mult())
+	_stats.text = "\n".join(stats)
 	for c in _crew_box.get_children():
 		c.queue_free()
 	_crew_box.add_child(_hamster_icon("leader"))
@@ -296,73 +295,66 @@ func _row() -> PanelContainer:
 	return p
 
 
-## 열린 구역 안내: "현관, 복도, 침실 (새로 열림: 화장실)"
-func _rooms_text(st: StageData, prev: StageData) -> String:
-	var labels := _labels(st.map)
-	if prev and prev.map != st.map:
-		prev = null   # 다른 장소의 작전과는 비교하지 않는다
-	if st.open_rooms.is_empty():
-		var t := "전체"
-		if prev and not prev.open_rooms.is_empty():
-			var added: PackedStringArray = []
-			for r: String in labels:
-				if not prev.open_rooms.has(r):
-					added.append(labels[r])
-			t += " (새로 열림: %s)" % ", ".join(added)
-		return t
-	var names: PackedStringArray = []
-	var fresh: PackedStringArray = []
-	for r: String in st.open_rooms:
-		names.append(labels.get(r, r))
-		if prev and not prev.open_rooms.is_empty() and not prev.open_rooms.has(r):
-			fresh.append(labels.get(r, r))
-	return ", ".join(names) + (" (새로 열림: %s)" % ", ".join(fresh) if not fresh.is_empty() else "")
-
-
 func _build_ops() -> void:
 	if Profile.crew_size() == 1 and Profile.seeds >= Profile.next_recruit_cost() and Profile.recruit_error(Profile.RECRUITS.keys()[0]) == "":
-		var tip := _label("도움말: 해바라기씨 %s개가 모였어요! [동료 영입] 탭에서 첫 동료를 영입하면 다음 작전은 둘이 함께 가요" % _comma(Profile.seeds), 11, GOOD)
-		tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		tip.custom_minimum_size = Vector2(400, 0)
-		_content.add_child(tip)
+		_content.add_child(_label("해바라기씨가 모였어요! [동료 영입]에서 첫 동료를 데려와요", 11, GOOD))
 		_tabs["crew"].modulate = Color(1.3, 1.25, 0.8)
 	var prev: StageData = null
 	for st in Profile.stage_list():
+		var unlocked := Profile.is_unlocked(st)
 		if prev == null or prev.chapter != st.chapter:
 			_content.add_child(_label("챕터 %d · %s" % [st.chapter, st.place_name], 12, GOLD))
-		var p := _row()
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		p.add_child(h)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(v)
-		var rec := Profile.record(st.id)
-		var unlocked := Profile.is_unlocked(st)
-		var stars := "★".repeat(int(rec["best_stars"])) + "☆".repeat(3 - int(rec["best_stars"]))
-		v.add_child(_label("%d. %s   %s" % [st.order, st.display_name, stars], 12, GOLD if unlocked else DIM))
-		var d := _label(st.description, 10, DIM)
-		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(290, 0)
-		v.add_child(d)
-		var need := Profile.needed_crew(st)
+		_content.add_child(_stage_card(st, unlocked))
+		prev = st
+		if not unlocked:
+			break   # 아직 못 여는 작전은 바로 다음 하나만 보여 준다
+
+
+## 작전 카드: 제목·별 / 한 줄 소개 / 목표·인원·시간 한 줄 + 출동 버튼
+func _stage_card(st: StageData, unlocked: bool) -> PanelContainer:
+	var p := _panel(Color(0.24, 0.17, 0.15, 0.95))
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not unlocked:
+		p.modulate = Color(1, 1, 1, 0.55)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 1)
+	h.add_child(v)
+	var rec := Profile.record(st.id)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var title := _label("%d. %s" % [st.order, st.display_name], 12, TXT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var n := int(rec["best_stars"])
+	top.add_child(_label("★".repeat(n) + "☆".repeat(3 - n), 11, GOLD))
+	var desc := _label(st.description if unlocked else "앞 작전을 성공하면 열려요", 10, DIM)
+	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	desc.custom_minimum_size = Vector2(280, 0)
+	desc.clip_text = true
+	v.add_child(desc)
+	var need := Profile.needed_crew(st)
+	if unlocked:
 		var goal: PackedStringArray = []
 		for id: String in st.required:
 			var it: ItemData = load("res://data/items/%s.tres" % id)
-			goal.append("%s %d개" % [it.display_name, int(st.required[id])])
-		var info := "필수 %s | 필요 %d마리 | 제한 %d초" % [", ".join(goal), need, int(st.time_limit)]
+			goal.append("%s %d" % [it.display_name, int(st.required[id])])
+		var t := int(st.time_limit)
+		var info := HBoxContainer.new()
+		info.add_theme_constant_override("separation", 6)
+		info.add_child(_label("%s · %d마리 · %d:%02d" % [", ".join(goal), need, t / 60, t % 60], 10))
 		if not rec["first_cleared"] and st.first_clear_reward > 0:
-			info += " | 첫 성공 +%d" % st.first_clear_reward
-		v.add_child(_label(info, 10))
-		v.add_child(_label("열린 구역: " + _rooms_text(st, prev), 10, Color("b4dcc4")))
-		prev = st
-		if not unlocked:
-			v.add_child(_label("앞 작전을 먼저 성공하면 열려요", 10, BAD))
-		elif Profile.crew_size() < need:
-			v.add_child(_label("햄스터 영입이 필요해요 (지금 %d마리)" % Profile.crew_size(), 10, BAD))
-		var go := _button("출동!", func() -> void: start_stage.emit(st), 64, 40, Color("8a4a38"))
-		go.disabled = not unlocked
-		h.add_child(go)
+			info.add_child(_label("첫 성공 +%d" % st.first_clear_reward, 10, GOOD))
+		v.add_child(info)
+	var short := unlocked and Profile.crew_size() < need
+	var go := _button("출동" if unlocked and not short else ("영입 필요" if short else "잠김"), func() -> void: start_stage.emit(st), 64, 34, Color("8a4a38"))
+	go.disabled = not unlocked or short
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(go)
+	return p
 
 
 func _build_crew() -> void:

@@ -103,7 +103,7 @@ STAGES = [
          first=60, time=150, required={"coin": 3}, bonus=200, cat_speed=0.85, rooms=NO_BATH,
          loot=[loot("coin", "under_bed"), loot("coin", "mid"), loot("coin", "by_ns")],
          hidden=[("coin", ["r_desk", "r_laundry"])], notes=[note("coin", "bed")]),
-    dict(n=4, name="지갑 털기", desc="지갑은 혼자 못 들어요. 동료와 함께! 화장실 문도 열렸어요",
+    dict(n=4, name="지갑 털기", desc="지갑은 혼자 못 들어요. 동료와 함께 옮겨요",
          first=80, time=160, required={"wallet": 1}, bonus=250, cat_speed=0.9, rooms=ALL_ROOMS,
          loot=[loot("coin", "left"), loot("shower_puff", "bath")],
          hidden=[("wallet", ["k_shoecab", "r_desk", "b_vanity"])],
