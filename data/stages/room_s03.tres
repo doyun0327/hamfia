@@ -118,3 +118,4 @@ cat_patrol = []
 cat_speed = 0.85
 cat = true
 tutorial = false
+cat_chase = false

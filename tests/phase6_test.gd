@@ -4,6 +4,7 @@ extends Node
 ## 저장 파일은 건드리지 않는다 (Profile.autosave = false).
 ##  Q1 작전 목록: 원룸 1~10 → 인간의 집. 새 게임은 원룸 1만 열림, 인간의 집은 손목시계(10) 성공 뒤. 필요 인원 1,1,1,2,2,3,2,3,3,5
 ##  Q2 맵·길: 스테이지마다 물건·뒤질 곳·쪽지·순찰 지점이 열린 구역에 있고, 출입구까지 물건 크기대로 지나갈 길이 있음
+##  Q2b 쫓지 않는 고양이: 원룸 2에서 대장을 본 고양이는 "?"로 멈춰 있고 다가오지 않음, 원룸 6은 추격
 ##  Q3 경제 (계획서 §5.3 검증 1~5): 필수 목표만 하고 돈이 되면 바로 영입 → 재도전 없이 스테이지마다 필요 인원 충족,
 ##     손목시계는 LV.1 5마리 전원. 최초 획득 1,500 + 금고 기록, 다시 하면 반복 500 (최초 보상 중복 없음)
 ##  Q4 실제 작전: 원룸 1, 대장 혼자 양말을 출입구로 → 성공, 300해씨, 2번 열림 (1번부터 느린 고양이)
@@ -23,6 +24,7 @@ func _ready() -> void:
 	Profile.autosave = false
 	_q1_list()
 	await _q2_paths()
+	await _q2b_no_chase()
 	_q3_economy()
 	await _q4_first_mission()
 	await _q5_watch()
@@ -70,6 +72,8 @@ func _q1_list() -> void:
 		_expect(st.map == "one_room" and st.chapter == 1, "Q1: %s should use the one-room map" % id)
 	_expect(needs == Array(NEED, TYPE_INT, "", null), "Q1: needed crew %s" % [needs])
 	_expect(_stage("room_s01").cat and _stage("room_s01").cat_speed < _stage("room_s02").cat_speed, "Q1: a slow cat from the very first mission")
+	for i in ROOM_STAGES.size():
+		_expect(_stage(ROOM_STAGES[i]).cat_chase == (i >= 5), "Q1: %s cat_chase should be %s" % [ROOM_STAGES[i], i >= 5])
 	Profile.stage_records["room_s10"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
 	_expect(Profile.is_unlocked(_stage("house_s01")), "Q1: house opens after the gold watch")
 	print("[Q1] stages: %s ... (%d) need %s" % [ids.slice(0, 3), ids.size(), needs])
@@ -291,3 +295,26 @@ func _q5_watch() -> void:
 	_expect(Profile.has_legendary("gold_watch"), "Q5: watch in the vault")
 	print("[Q5] watch from %s: success=%s report=%s" % [sp.id, m.result.success if m.result else false, lines])
 	await _close(m)
+
+
+## 대장 옆(40px)에 고양이를 두고 2초: 1~5 작전은 제자리에서 쳐다보기만, 6부터는 쫓아온다
+func _q2b_no_chase() -> void:
+	for id: String in ["room_s02", "room_s06"]:
+		var m := await _open(_stage(id), 0, true)
+		var lead := m.squad.leader.global_position
+		m.cat.global_position = lead + Vector2(40, 0)
+		m.cat.set("facing", Vector2.LEFT)
+		m.cat.set("waypoints", [] as Array[Vector2])
+		var d0: float = m.cat.global_position.distance_to(lead)
+		var modes := {}
+		for i in 120:
+			await get_tree().physics_frame
+			modes[int(m.cat.get("mode"))] = true
+		var d1: float = m.cat.global_position.distance_to(m.squad.leader.global_position)
+		var caught := m.squad.leader.state == Hamster.State.CAPTURED or m.result != null
+		if id == "room_s02":
+			_expect(d1 >= d0 - 1.0 and not modes.has(2) and modes.has(1) and not caught, "Q2b %s: cat should only stare (dist %.0f→%.0f, modes %s)" % [id, d0, d1, modes.keys()])
+		else:
+			_expect(modes.has(2) or caught, "Q2b %s: cat should chase (modes %s)" % [id, modes.keys()])
+		print("[Q2b] %s: dist %.0f→%.0f modes %s caught=%s" % [id, d0, d1, modes.keys(), caught])
+		await _close(m)

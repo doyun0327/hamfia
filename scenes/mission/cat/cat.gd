@@ -26,6 +26,9 @@ var _recover_t := 0.0
 var _last_alert := ""
 ## 스테이지마다 다른 고양이 빠르기
 var speed_mult := 1.0
+## false 면 쫓아오지 않는다 (챕터 1 앞 작전): 햄스터를 보면 그 자리에 멈춰 쳐다보기만 하고,
+## 햄스터가 바로 앞(POUNCE)까지 와야 잡는다
+var can_chase := true
 ## 고양이 간식: 간식 자리로 가서 먹는 동안 햄스터를 신경 쓰지 않는다
 var _treat_pos := Vector2.ZERO
 var _treat_path: Array[Vector2] = []
@@ -227,6 +230,17 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 			mode = Mode.SUSPECT
 			_suspect_t = 0.7
 			_set_alert("suspect")
+		elif mode == Mode.SUSPECT and not can_chase:
+			# 멈춰서 쳐다보기만 (다가오지 않음). 부딪칠 만큼 가까우면 잡는다
+			var to := seen.global_position - global_position
+			if to.length() > 0.01:
+				facing = to.normalized()
+			_suspect_t = 0.7
+			if to.length() <= POUNCE:
+				mode = Mode.RECOVER
+				_recover_t = 2.0
+				_set_alert("capture")
+				return seen
 		elif mode == Mode.SUSPECT:
 			_suspect_t -= delta
 			_step_toward(seen.global_position, PATROL_SPEED * speed_mult, delta)

@@ -47,6 +47,8 @@ extends Resource
 @export var cat_speed := 1.0
 ## 고양이가 나오는지 (챕터 1 첫 작전은 이동·운반만 배우도록 고양이 없음)
 @export var cat := true
+## 고양이가 쫓아오는지. false 면 햄스터를 봐도 멈춰서 쳐다보기만 한다 (챕터 1 의 1~5 작전)
+@export var cat_chase := true
 ## 첫 작전 튜토리얼 (이동 → 물건 → 직접 운반 → 반출 → 탈출 안내)
 @export var tutorial := false
 ## 이 작전에서 열려 있는 구역 (map.json rooms 이름). 비면 집 전체가 열림.

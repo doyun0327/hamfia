@@ -720,6 +720,7 @@ func _spawn_cat() -> void:
 	points = _patrol_loop(points)
 	cat.call("setup", points, map.exit_rect)
 	cat.set("speed_mult", stage.cat_speed)
+	cat.set("can_chase", stage.cat_chase)
 	cat.connect("alert", _on_cat_alert)
 
 

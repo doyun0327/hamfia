@@ -204,6 +204,8 @@ def write_stage(st):
         "cat_patrol": st.get("patrol", []), "cat_speed": float(st.get("cat_speed", 1.0)),
         "cat": st.get("cat", True),
         "tutorial": st["n"] == 1,
+        # 1~5: 고양이가 쫓아오지 않음 (멈춰서 쳐다보기만, 사용자 요청 2026-12-08)
+        "cat_chase": st["n"] > 5,
     }
     lines = [
         '[gd_resource type="Resource" script_class="StageData" format=3]', "",
