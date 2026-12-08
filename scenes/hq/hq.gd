@@ -295,19 +295,80 @@ func _row() -> PanelContainer:
 	return p
 
 
+## 작전실: 챕터마다 한 페이지. ◀ ▶ 로 넘긴다 (처음엔 지금 진행 중인 챕터)
+var _ops_chapter := -1
+
+
+func _chapters() -> Array[int]:
+	var out: Array[int] = []
+	for st in Profile.stage_list():
+		if not out.has(st.chapter):
+			out.append(st.chapter)
+	out.sort()
+	return out
+
+
+## 열린 작전 중 가장 뒤의 작전이 있는 챕터
+func _current_chapter() -> int:
+	var cur := 1
+	for st in Profile.stage_list():
+		if Profile.is_unlocked(st):
+			cur = st.chapter
+	return cur
+
+
+func _flip_chapter(step: int) -> void:
+	var chs := _chapters()
+	var i := clampi(chs.find(_ops_chapter) + step, 0, chs.size() - 1)
+	_ops_chapter = chs[i]
+	_refresh()
+
+
 func _build_ops() -> void:
 	if Profile.crew_size() == 1 and Profile.seeds >= Profile.next_recruit_cost() and Profile.recruit_error(Profile.RECRUITS.keys()[0]) == "":
 		_content.add_child(_label("해바라기씨가 모였어요! [동료 영입]에서 첫 동료를 데려와요", 11, GOOD))
 		_tabs["crew"].modulate = Color(1.3, 1.25, 0.8)
-	var prev: StageData = null
+	var chs := _chapters()
+	if _ops_chapter < 0 or not chs.has(_ops_chapter):
+		_ops_chapter = _current_chapter()
+	var stages: Array[StageData] = []
 	for st in Profile.stage_list():
+		if st.chapter == _ops_chapter:
+			stages.append(st)
+	# 머리줄: ◀  챕터 1 · 자취생의 원룸  ▶
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	_content.add_child(head)
+	var i := chs.find(_ops_chapter)
+	var prev_b := _button("◀", func() -> void: _flip_chapter(-1), 28, 24)
+	prev_b.disabled = i <= 0
+	head.add_child(prev_b)
+	var title := _label("챕터 %d · %s" % [_ops_chapter, stages[0].place_name if not stages.is_empty() else ""], 12, GOLD)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	head.add_child(title)
+	var next_b := _button("▶", func() -> void: _flip_chapter(1), 28, 24)
+	next_b.disabled = i >= chs.size() - 1
+	head.add_child(next_b)
+	if not stages.is_empty() and not Profile.is_unlocked(stages[0]):
+		_content.add_child(_label(_locked_chapter_text(_ops_chapter), 11, DIM))
+		return
+	for st in stages:
 		var unlocked := Profile.is_unlocked(st)
-		if prev == null or prev.chapter != st.chapter:
-			_content.add_child(_label("챕터 %d · %s" % [st.chapter, st.place_name], 12, GOLD))
 		_content.add_child(_stage_card(st, unlocked))
-		prev = st
 		if not unlocked:
 			break   # 아직 못 여는 작전은 바로 다음 하나만 보여 준다
+
+
+## 잠긴 챕터 안내: 앞 챕터의 전설 보물을 얻으면 열린다
+func _locked_chapter_text(ch: int) -> String:
+	for v: Dictionary in Profile.VAULT:
+		if int(v["chapter"]) == ch - 1:
+			var nm: String = v["name"]
+			var c := nm.unicode_at(nm.length() - 1)
+			var obj := "을" if c >= 0xAC00 and c <= 0xD7A3 and (c - 0xAC00) % 28 != 0 else "를"
+			return "챕터 %d의 %s%s 얻으면 열려요" % [ch - 1, nm, obj]
+	return "앞 챕터를 끝내면 열려요"
 
 
 ## 작전 카드: 제목·별 / 한 줄 소개 + 출동 버튼 (인원이 모자라면 버튼이 "영입 필요")
