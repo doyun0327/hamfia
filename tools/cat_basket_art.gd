@@ -175,22 +175,56 @@ func _clean(img: Image) -> Image:
 			var c := img.get_pixel(x, y)
 			if c.a > 0.0 and c.r > c.g + 0.22 and c.r > c.b + 0.22 and c.g < 0.55:
 				img.set_pixel(x, y, INK)
-	for i in 2:
-		var kill: Array[Vector2i] = []
-		for y in h:
-			for x in w:
-				var c := img.get_pixel(x, y)
-				if c.a == 0.0 or _lum(c) < 0.45:
-					continue
-				var open := 0
+	# 테두리 밖으로 삐져나온 밝은 점(수염 등) 지우기: 그림 가장자리에서 투명·밝은 칸을 따라 채우고
+	# (어두운 테두리에서 멈춤) 닿은 밝은 칸을 지운다. 테두리 안쪽 털은 테두리에 막혀 닿지 않는다
+	var seen := {}
+	var stack: Array[Vector2i] = []
+	for x in w:
+		stack.append(Vector2i(x, 0))
+		stack.append(Vector2i(x, h - 1))
+	for y in h:
+		stack.append(Vector2i(0, y))
+		stack.append(Vector2i(w - 1, y))
+	var kill: Array[Vector2i] = []
+	while not stack.is_empty():
+		var q: Vector2i = stack.pop_back()
+		if q.x < 0 or q.y < 0 or q.x >= w or q.y >= h or seen.has(q):
+			continue
+		seen[q] = true
+		var c := img.get_pixelv(q)
+		if c.a > 0.0:
+			if _lum(c) < 0.6:
+				continue        # 테두리 (막힘)
+			kill.append(q)      # 테두리 밖 밝은 점
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			stack.append(q + d)
+	for k in kill:
+		img.set_pixelv(k, Color(0, 0, 0, 0))
+	print("  whisker/fringe pixels removed: ", kill.size())
+	# 몸에서 떨어진 작은 점 덩어리(수염 테두리 찌꺼기) 지우기: 12칸보다 작은 덩어리
+	var comp := {}
+	var dropped := 0
+	for y in h:
+		for x in w:
+			var s0 := Vector2i(x, y)
+			if comp.has(s0) or img.get_pixelv(s0).a == 0.0:
+				continue
+			var group: Array[Vector2i] = []
+			var st: Array[Vector2i] = [s0]
+			comp[s0] = true
+			while not st.is_empty():
+				var q: Vector2i = st.pop_back()
+				group.append(q)
 				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-					var n: Vector2i = Vector2i(x, y) + d
-					if n.x < 0 or n.y < 0 or n.x >= w or n.y >= h or img.get_pixelv(n).a == 0.0:
-						open += 1
-				if open >= 2:
-					kill.append(Vector2i(x, y))
-		for k in kill:
-			img.set_pixelv(k, Color(0, 0, 0, 0))
+					var n: Vector2i = q + d
+					if n.x >= 0 and n.y >= 0 and n.x < w and n.y < h and not comp.has(n) and img.get_pixelv(n).a > 0.0:
+						comp[n] = true
+						st.append(n)
+			if group.size() < 12:
+				for q in group:
+					img.set_pixelv(q, Color(0, 0, 0, 0))
+				dropped += group.size()
+	print("  stray specks removed: ", dropped)
 	# 바깥 테두리: 밝은 칸이 투명과 맞닿으면 그 투명 칸을 테두리색으로
 	var add: Array[Vector2i] = []
 	for y in h:
