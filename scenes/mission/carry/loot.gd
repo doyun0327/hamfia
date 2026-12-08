@@ -66,6 +66,11 @@ func on_furniture() -> bool:
 	return _rest.length() > 0.5
 
 
+## 그림이 놓인 자리 (가구 위면 가구 윗면, 아니면 바닥 자리와 같음)
+func show_position() -> Vector2:
+	return global_position + _rest
+
+
 ## 운반 시작: 가구 위에 있으면 바닥으로 끌어내린다 (짧은 포물선)
 func take_down() -> void:
 	if not on_furniture():

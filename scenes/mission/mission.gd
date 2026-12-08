@@ -397,6 +397,9 @@ func nearby_loot() -> Loot:
 		if not l.is_free():
 			continue
 		var d := l.global_position.distance_to(squad.leader.global_position) - l.radius
+		# 가구 위 물건은 그림 앞(침대·책상 밑 등)에 서 있어도 집을 수 있다
+		if l.on_furniture():
+			d = minf(d, l.show_position().distance_to(squad.leader.global_position) - l.radius - 6.0)
 		if d < PICK_RANGE and d < best_d:
 			best_d = d
 			best = l

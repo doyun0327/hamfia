@@ -5,6 +5,7 @@ extends Node
 ##  Q1 작전 목록: 원룸 1~10 → 인간의 집. 새 게임은 원룸 1만 열림, 인간의 집은 손목시계(10) 성공 뒤. 필요 인원 1,1,1,2,2,3,2,3,3,5
 ##  Q2 맵·길: 스테이지마다 물건·뒤질 곳·쪽지·순찰 지점이 열린 구역에 있고, 출입구까지 물건 크기대로 지나갈 길이 있음
 ##  Q2b 쫓지 않는 고양이: 원룸 2에서 대장을 본 고양이는 "?"로 멈춰 있고 다가오지 않음, 원룸 6은 추격
+##  Q2c 가구 위 물건: 침대 위 휴대폰·책상 위 머그컵·탁자 위 리모컨을 그림 앞에 서서도 집을 수 있음
 ##  Q3 경제 (계획서 §5.3 검증 1~5): 필수 목표만 하고 돈이 되면 바로 영입 → 재도전 없이 스테이지마다 필요 인원 충족,
 ##     손목시계는 LV.1 5마리 전원. 최초 획득 1,500 + 금고 기록, 다시 하면 반복 500 (최초 보상 중복 없음)
 ##  Q4 실제 작전: 원룸 1, 대장 혼자 양말을 출입구로 → 성공, 300해씨, 2번 열림 (1번부터 느린 고양이)
@@ -25,6 +26,7 @@ func _ready() -> void:
 	_q1_list()
 	await _q2_paths()
 	await _q2b_no_chase()
+	await _q2c_pick_on_furniture()
 	_q3_economy()
 	await _q4_first_mission()
 	await _q5_watch()
@@ -317,4 +319,20 @@ func _q2b_no_chase() -> void:
 		else:
 			_expect(modes.has(2) or caught, "Q2b %s: cat should chase (modes %s)" % [id, modes.keys()])
 		print("[Q2b] %s: dist %.0f→%.0f modes %s caught=%s" % [id, d0, d1, modes.keys(), caught])
+		await _close(m)
+
+
+func _q2c_pick_on_furniture() -> void:
+	for spec in [["room_s05", "phone"], ["room_s06", "mug"], ["room_s07", "remote"]]:
+		var m := await _open(_stage(spec[0]), 0)
+		var target: Loot = null
+		for l in m.loots:
+			if l.item.id == spec[1]:
+				target = l
+		var ok := false
+		if target:
+			await _go(m, target.show_position() + Vector2(0, 6))
+			ok = m.nearby_loot() == target
+		_expect(ok, "Q2c %s: %s should be pickable from its picture on the furniture" % spec)
+		print("[Q2c] %s %s pick from picture: %s (leader %s, show %s)" % [spec[0], spec[1], ok, m.squad.leader.global_position, target.show_position() if target else Vector2.ZERO])
 		await _close(m)

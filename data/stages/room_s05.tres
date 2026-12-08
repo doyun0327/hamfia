@@ -27,7 +27,7 @@ max_participants = 10
 max_concurrent_teams = 3
 loot = [{
 "item": "phone",
-"pos": Vector2(110, 300),
+"pos": Vector2(110, 292),
 "show": Vector2(110, 200)
 }, {
 "item": "sock",
