@@ -902,6 +902,29 @@ func to_hq() -> void:
 		restart()
 
 
+## 이번 작전 다음 순서의 작전 (캠페인, 열려 있을 때만). 없으면 null
+func next_stage() -> StageData:
+	if not campaign:
+		return null
+	var list := Profile.stage_list()
+	for i in list.size():
+		if list[i].id == stage.id and i + 1 < list.size():
+			var nx := list[i + 1]
+			return nx if Profile.is_unlocked(nx) else null
+	return null
+
+
+## 다음 작전으로 바로 (인원이 모자라면 본부로 가서 영입부터)
+func to_next() -> void:
+	var nx := next_stage()
+	if nx == null:
+		return
+	if Profile.crew_size() < Profile.needed_crew(nx):
+		leave.emit("hq")
+	else:
+		leave.emit("next")
+
+
 func toast(text: String) -> void:
 	message.emit(text)
 

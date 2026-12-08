@@ -410,6 +410,9 @@ func handle_input(event: InputEvent) -> bool:
 		if event.is_action_pressed("call"):
 			_m.restart()
 			return true
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_N and _m.next_stage():
+			_m.to_next()
+			return true
 		if event.is_action_pressed("confirm") or event.is_action_pressed("act"):
 			_m.to_hq()
 			return true
@@ -766,7 +769,13 @@ func _show_result(r: MissionResult) -> void:
 			var cx := _label("도감에 새로 등록: %s" % ", ".join(names), 11, DIM)
 			cx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(cx)
-		row.add_child(_button("본부로 Enter", func() -> void: _m.to_hq(), 140, 32))
+		var nx := _m.next_stage() if r.success else null
+		if nx:
+			var short := Profile.crew_size() < Profile.needed_crew(nx)
+			var label := "다음: %s N" % nx.display_name if not short else "영입 필요 (%d마리)" % Profile.needed_crew(nx)
+			var nb := _button(label, func() -> void: _m.to_next(), 150, 32)
+			row.add_child(nb)
+		row.add_child(_button("본부로 Enter", func() -> void: _m.to_hq(), 120, 32))
 		row.add_child(_button("다시 하기 R", func() -> void: _m.restart(), 120, 32))
 	else:
 		var earned := _label("판매 수익 %s해씨" % _comma(r.total_value), 14, GOLD)

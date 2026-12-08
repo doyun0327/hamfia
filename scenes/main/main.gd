@@ -25,6 +25,10 @@ func _ready() -> void:
 		if DebugCapture.get_arg("hq") in ["shop", "crew", "ops", "vault", "codex"]:
 			hq._set_tab(DebugCapture.get_arg("hq"))
 		return
+	# --stage=room_s02 : 그 작전을 실제 캠페인처럼 바로 시작 (정산·본부·다음 작전이 된다). 캡처·자동 조종은 예전처럼
+	if DebugCapture.has_arg("stage") and not DebugCapture.has_arg("capture") and not DebugCapture.has_arg("autopilot") and not _is_test_run():
+		start_stage(load("res://data/stages/%s.tres" % DebugCapture.get_arg("stage")))
+		return
 	if DebugCapture.has_arg("demo") or DebugCapture.has_arg("autopilot") or DebugCapture.has_arg("stage") or _is_test_run():
 		add_child(preload("res://scenes/mission/Mission.tscn").instantiate())
 	else:
@@ -77,6 +81,8 @@ func start_stage(stage: StageData) -> void:
 	m.leave.connect(func(action: String) -> void:
 		if action == "retry":
 			start_stage(stage)
+		elif action == "next" and m.next_stage():
+			start_stage(m.next_stage())
 		else:
 			show_hq())
 	add_child(m)

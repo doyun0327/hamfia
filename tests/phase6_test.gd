@@ -238,6 +238,12 @@ func _q4_first_mission() -> void:
 	_expect(m.result != null and m.result.success, "Q4: success")
 	_expect(Profile.seeds == 300, "Q4: settlement 300 (seeds %d)" % Profile.seeds)
 	_expect(Profile.is_unlocked(_stage("room_s02")), "Q4: room 2 unlocks")
+	var left := []
+	m.leave.connect(func(a: String) -> void: left.append(a))
+	var nx := m.next_stage()
+	_expect(nx != null and nx.id == "room_s02", "Q4: next stage should be room 2 (%s)" % [nx.id if nx else "none"])
+	m.to_next()
+	_expect(left == ["next"], "Q4: next button should ask for the next stage, got %s" % [left])
 	print("[Q4] first mission: success=%s report=%s seeds=%d" % [m.result.success if m.result else false, m.report.get("lines"), Profile.seeds])
 	await _close(m)
 
