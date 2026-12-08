@@ -310,7 +310,7 @@ func _build_ops() -> void:
 			break   # 아직 못 여는 작전은 바로 다음 하나만 보여 준다
 
 
-## 작전 카드: 제목·별 / 한 줄 소개 / 목표·인원·시간 한 줄 + 출동 버튼
+## 작전 카드: 제목·별 / 한 줄 소개 + 출동 버튼 (인원이 모자라면 버튼이 "영입 필요")
 func _stage_card(st: StageData, unlocked: bool) -> PanelContainer:
 	var p := _panel(Color(0.24, 0.17, 0.15, 0.95))
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -337,20 +337,8 @@ func _stage_card(st: StageData, unlocked: bool) -> PanelContainer:
 	desc.clip_text = true
 	v.add_child(desc)
 	var need := Profile.needed_crew(st)
-	if unlocked:
-		var goal: PackedStringArray = []
-		for id: String in st.required:
-			var it: ItemData = load("res://data/items/%s.tres" % id)
-			goal.append("%s %d" % [it.display_name, int(st.required[id])])
-		var t := int(st.time_limit)
-		var info := HBoxContainer.new()
-		info.add_theme_constant_override("separation", 6)
-		info.add_child(_label("%s · %d마리 · %d:%02d" % [", ".join(goal), need, t / 60, t % 60], 10))
-		if not rec["first_cleared"] and st.first_clear_reward > 0:
-			info.add_child(_label("첫 성공 +%d" % st.first_clear_reward, 10, GOOD))
-		v.add_child(info)
 	var short := unlocked and Profile.crew_size() < need
-	var go := _button("출동" if unlocked and not short else ("영입 필요" if short else "잠김"), func() -> void: start_stage.emit(st), 64, 34, Color("8a4a38"))
+	var go := _button("출동" if unlocked and not short else ("영입 필요" if short else "잠김"), func() -> void: start_stage.emit(st), 64, 28, Color("8a4a38"))
 	go.disabled = not unlocked or short
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(go)
