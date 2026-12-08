@@ -18,7 +18,9 @@ const GOLD := Color("f7d26a")
 var _m: Mission
 var _font: Font
 
-var _timer: Label
+var _timer: Control
+## 타이머 글자 칸 (분 : 초초 : 1/100 두 자리). 글자마다 폭을 고정해 숫자가 바뀌어도 좌우로 튀지 않는다
+var _timer_cells: Array[Label] = []
 var _stage: Label
 var _value: Label
 var _crew: Label
@@ -169,11 +171,28 @@ func _build_top() -> void:
 	_crew.size = Vector2(160, 14)
 	_crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	box.add_child(_crew)
-	_timer = _label("3:00:00", 16, TXT)
+	_timer = Control.new()
 	_timer.position = Vector2(W - 96, 0)
 	_timer.size = Vector2(76, 22)
-	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_timer)
+	# 칸 폭: 숫자 10px, 쌍점 5px. 1/100초 두 자리는 작게(12px)·흐리게, 아래쪽을 맞춘다
+	var x := 76.0
+	var cells: Array = [[9.0, 12, 1], [9.0, 12, 1], [5.0, 16, 0], [10.0, 16, 0], [10.0, 16, 0], [5.0, 16, 0], [10.0, 16, 0]]
+	for spec: Array in cells:
+		x -= float(spec[0])
+	for i in cells.size():
+		var spec: Array = cells[cells.size() - 1 - i]
+		var l := _label("", int(spec[1]), TXT)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		l.size = Vector2(float(spec[0]), 20)
+		l.position = Vector2(x, 0)
+		if int(spec[2]) == 1:
+			l.modulate = Color(1, 1, 1, 0.7)
+		_timer.add_child(l)
+		_timer_cells.append(l)
+		x += float(spec[0])
 
 
 func _build_objectives() -> void:
@@ -431,8 +450,14 @@ func _update_timer() -> void:
 		return
 	var t := maxf(_m.time_left, 0.0)
 	var cs := int(t * 100.0)
-	_timer.text = "%d:%02d:%02d" % [cs / 6000, cs / 100 % 60, cs % 100]
-	_timer.add_theme_color_override("font_color", BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT))
+	var text := "%d:%02d:%02d" % [mini(cs / 6000, 9), cs / 100 % 60, cs % 100]
+	var col := BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT)
+	for i in _timer_cells.size():
+		var l := _timer_cells[i]
+		var ch := text[i] if i < text.length() else ""
+		if l.text != ch:
+			l.text = ch
+		l.add_theme_color_override("font_color", col)
 
 
 func _refresh() -> void:
