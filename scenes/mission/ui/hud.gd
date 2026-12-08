@@ -599,7 +599,10 @@ func _refresh_prompt() -> void:
 		var n := int(round(k * 12.0))
 		text = "%s 여는 중… (%d마리)\n[%s%s] %d%%" % [sp.display_name, sp.crew, "■".repeat(n), "□".repeat(12 - n), int(k * 100.0)]
 	elif d:
-		text = "%s 직접 운반 중 | %d마리 | 속도 %d\n방향키로 출입구(현관 매트)까지 | E 내려놓기" % [d.loot.item.display_name, d.carrier_count(), int(d.speed())]
+		var extra := _m.bundle_candidate()
+		var bag := " + 보따리 %s" % _m.bundle.item.display_name if _m.bundle else ""
+		var e_text := "E %s 보따리에 담기" % extra.item.display_name if extra else "E 내려놓기"
+		text = "%s%s 직접 운반 중 | %d마리 | 속도 %d\n방향키로 출입구(현관 매트)까지 | %s" % [d.loot.item.display_name, bag, d.carrier_count(), int(d.speed()), e_text]
 	else:
 		var l := _m.nearby_loot()
 		if l:

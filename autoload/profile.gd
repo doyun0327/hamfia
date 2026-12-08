@@ -31,8 +31,9 @@ const SHOP := {
 	"teeth": {"name": "튼튼 앞니", "desc": "서랍·문 여는 시간 -20%", "costs": [180, 420]},
 	"flashlight": {"name": "손전등", "desc": "작전 시작 때 가장 값진 물건을 숨긴 곳이 반짝여요", "costs": [300]},
 	"cart": {"name": "미니 수레", "desc": "직접 운반 때 수레가 한 마리 몫을 들어요 (혼자서 휴대폰도!)", "costs": [400]},
+	"bundle": {"name": "도둑 보따리", "desc": "직접 운반 중 작은 물건 하나를 E로 더 담아 함께 반출해요", "costs": [350]},
 }
-const SHOP_ORDER := ["shoes", "gloves", "teeth", "flashlight", "cart"]
+const SHOP_ORDER := ["shoes", "gloves", "teeth", "flashlight", "cart", "bundle"]
 ## 소모품: 작전에 들고 가서 쓰면 없어진다
 const CONSUMABLES := {
 	"treat": {"name": "고양이 간식", "desc": "작전 중 T로 떨어뜨리면 고양이가 6초 동안 먹느라 멈춰요", "cost": 80, "max": 5},

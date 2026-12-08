@@ -22,7 +22,7 @@ const GOLD := Color("f7d26a")
 ## 도적단 등급별 본부 그림 (D31). 그림이 없는 등급은 가장 가까운 아래 등급 그림을 쓴다
 const RANK_ART := {"F": "res://assets/hq/hq_rank_f.png", "E": "res://assets/hq/hq_rank_e.png"}
 const ICONS := "res://assets/hq/shop_icons.png"
-const ICON_INDEX := {"shoes": 0, "gloves": 1, "teeth": 2, "flashlight": 3, "cart": 4, "treat": 5}
+const ICON_INDEX := {"shoes": 0, "gloves": 1, "teeth": 2, "flashlight": 3, "cart": 4, "treat": 5, "bundle": 6}
 
 var tab := "ops"
 var _font: Font

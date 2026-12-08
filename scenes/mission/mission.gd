@@ -41,6 +41,9 @@ var search_mult := 1.0
 ## 플레이를 바꾸는 장비
 var has_cart := false        # 미니 수레: 직접 운반 때 한 마리 몫
 var has_flashlight := false  # 손전등: 가장 값진 숨긴 곳이 반짝
+var has_bundle := false      # 도둑 보따리: 직접 운반 중 작은 물건(S) 하나를 더 담는다
+## 보따리에 담긴 물건 (직접 운반이 반출되면 함께 반출, 끊기면 그 자리에 떨어짐)
+var bundle: Loot = null
 var treats := 0              # 고양이 간식 개수
 ## 정산 보고서 (캠페인에서 작전이 끝나면)
 var report: Dictionary = {}
@@ -57,6 +60,7 @@ func setup_campaign(p_stage: StageData) -> void:
 	search_mult = Profile.search_mult()
 	has_cart = Profile.has_gear("cart")
 	has_flashlight = Profile.has_gear("flashlight")
+	has_bundle = Profile.has_gear("bundle")
 	treats = Profile.item_count("treat")
 
 
@@ -506,6 +510,10 @@ func action() -> void:
 		return
 	var d := direct_team()
 	if d:
+		var extra := bundle_candidate()
+		if extra:
+			stash_in_bundle(extra)
+			return
 		d.cancel()
 		toast("%s을(를) 내려놓았어요" % d.loot.item.display_name)
 		return
@@ -697,13 +705,65 @@ func try_escape() -> void:
 func on_team_finished(t: CarryTeam, it: ItemData, delivered: bool) -> void:
 	teams.erase(t)
 	teams_changed.emit()
+	var extra: Loot = null
+	if t.is_direct() and bundle:
+		extra = bundle
+		bundle = null
+		if not delivered:
+			_drop_bundle(extra, t.loot.global_position)
+			extra = null
 	if not delivered:
 		return
 	var was_met := required_met()
 	claimed.append(it)
 	toast("%s 반출 성공! +%d해씨" % [it.display_name, it.value])
+	if extra:
+		extra.claim()
+		claimed.append(extra.item)
+		toast("보따리 속 %s도 반출! +%d해씨" % [extra.item.display_name, extra.item.value])
 	if not was_met and required_met():
 		toast("필수 목표 달성! 더 훔치거나 출입구에서 탈출하세요")
+
+
+# --- 도둑 보따리 -------------------------------------------------------------------
+
+## 직접 운반 중 대장(또는 들고 있는 물건) 가까이의 작은 물건 — 보따리가 비었을 때만
+func bundle_candidate() -> Loot:
+	var d := direct_team()
+	if not has_bundle or bundle != null or d == null or squad.leader == null:
+		return null
+	var best: Loot = null
+	var best_d := INF
+	for l in loots:
+		if l == d.loot or not l.is_free() or l.item.size_class != ItemData.SizeClass.S or l.item.is_legendary():
+			continue
+		var p := squad.leader.global_position
+		var dd := minf(l.global_position.distance_to(p), l.global_position.distance_to(d.loot.global_position)) - l.radius
+		if l.on_furniture():
+			dd = minf(dd, l.show_position().distance_to(p) - l.radius - 6.0)
+		if dd < PICK_RANGE + 6.0 and dd < best_d:
+			best_d = dd
+			best = l
+	return best
+
+
+func stash_in_bundle(l: Loot) -> void:
+	bundle = l
+	l.status = Loot.Status.CARRIED
+	l.team = null
+	l.hide()
+	l.set_physics_process(false)
+	toast("보따리에 %s%s 담았어요! 반출하면 함께 나가요" % [l.item.display_name, _object(l.item.display_name)])
+
+
+## 운반이 끊기면 보따리 물건은 그 자리 옆에 떨어진다
+func _drop_bundle(l: Loot, at: Vector2) -> void:
+	l.global_position = at + Vector2(10, 4)
+	l.status = Loot.Status.IDLE
+	l.show()
+	l.set_physics_process(true)
+	l.queue_redraw()
+	toast("보따리에서 %s%s 떨어졌어요" % [l.item.display_name, _topic(l.item.display_name).replace("은", "이").replace("는", "가")])
 
 
 func _spawn_cat() -> void:

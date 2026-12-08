@@ -11,6 +11,7 @@ extends Node
 ##  Q4 실제 작전: 원룸 1, 대장 혼자 양말을 출입구로 → 성공, 300해씨, 2번 열림 (1번부터 느린 고양이)
 ##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
+##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
 const MISSION := preload("res://scenes/mission/Mission.tscn")
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_q3_economy()
 	await _q4_first_mission()
 	await _q5_watch()
+	await _q6_bundle()
 	print("")
 	if _fails.is_empty():
 		print("PHASE6 TEST: PASS")
@@ -336,3 +338,45 @@ func _q2c_pick_on_furniture() -> void:
 		_expect(ok, "Q2c %s: %s should be pickable from its picture on the furniture" % spec)
 		print("[Q2c] %s %s pick from picture: %s (leader %s, show %s)" % [spec[0], spec[1], ok, m.squad.leader.global_position, target.show_position() if target else Vector2.ZERO])
 		await _close(m)
+
+
+func _q6_bundle() -> void:
+	Profile.reset()
+	Profile.seeds = 350
+	_expect(Profile.buy("bundle") and Profile.has_gear("bundle"), "Q6: buy the bundle")
+	var m: Mission = MISSION.instantiate()
+	m.setup_campaign(_stage("room_s03"))
+	m.loot_seed = 1
+	m.cat_enabled = false
+	add_child(m)
+	await get_tree().physics_frame
+	var coins: Array[Loot] = []
+	for l in m.loots:
+		if l.item.id == "coin":
+			coins.append(l)
+	coins.sort_custom(func(a: Loot, b: Loot) -> bool: return a.global_position.x < b.global_position.x)
+	var a := coins[1]   # 협탁 옆
+	var b := coins[0]   # 침대 밑
+	await _go(m, a.global_position + Vector2(0, a.radius + 8))
+	_expect(m.start_direct(a), "Q6: lift a coin")
+	await _go(m, b.global_position + Vector2(6, 0))
+	_expect(m.bundle_candidate() == b, "Q6: the other coin should be offered for the bundle")
+	m.action()
+	_expect(m.bundle == b and not b.visible, "Q6: coin stashed in the bundle")
+	await _go(m, m.exit_target(), "S", 90.0)
+	await _frames(30)
+	_expect(m.claimed_count("coin") == 2 and m.bundle == null, "Q6: both coins delivered (%d)" % m.claimed_count("coin"))
+	# 내려놓으면 보따리 물건도 떨어진다
+	var c := coins[2]
+	await _go(m, c.global_position + Vector2(0, c.radius + 8), "S", 90.0)
+	_expect(m.start_direct(c), "Q6: lift the third coin")
+	m.bundle = null
+	var fake := m._add_loot(m.item("sock"), m.squad.leader.global_position + Vector2(4, 0), m.squad.leader.global_position + Vector2(4, 0), "")
+	await _frames(2)
+	m.action()   # 보따리에 양말 담기
+	_expect(m.bundle == fake, "Q6: sock stashed")
+	m.action()   # 담을 게 없으니 내려놓기
+	await _frames(2)
+	_expect(m.bundle == null and fake.visible and fake.is_free(), "Q6: dropping the carry drops the bundle item too")
+	print("[Q6] bundle: coins delivered %d, drop returns item=%s" % [m.claimed_count("coin"), fake.is_free()])
+	await _close(m)
