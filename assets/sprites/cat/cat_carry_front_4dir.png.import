@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc0sshglftpew"
-path="res://.godot/imported/cat_basket_front.png-d76dee4c5b525e849c6c48e0e744ce68.ctex"
+uid="uid://74nglv1g4s1j"
+path="res://.godot/imported/cat_carry_front_4dir.png-9fc344d825219ba4d01da013c0a8aaba.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cat/cat_basket_front.png"
-dest_files=["res://.godot/imported/cat_basket_front.png-d76dee4c5b525e849c6c48e0e744ce68.ctex"]
+source_file="res://assets/sprites/cat/cat_carry_front_4dir.png"
+dest_files=["res://.godot/imported/cat_carry_front_4dir.png-9fc344d825219ba4d01da013c0a8aaba.ctex"]
 
 [params]
 

@@ -39,27 +39,22 @@ const SHEET := preload("res://assets/sprites/cat/cat_4dir.png")
 const DIR_ROW := {"down": 0, "up": 1, "left": 2, "right": 3}
 const IDLE_SEQ := [[0, 1.6], [3, 0.14], [0, 1.2], [2, 0.18], [0, 0.1], [2, 0.18], [0, 1.0], [1, 0.4]]
 
-## 잡은 햄스터를 담는 등 바구니 + 멜빵 (tools/cat_basket.py). 처음 잡으면 나타난다.
-const HARNESS := preload("res://assets/sprites/cat/cat_harness_4dir.png")
-const BASKET_BACK := preload("res://assets/sprites/cat/cat_basket_back.png")
-const BASKET_FRONT := preload("res://assets/sprites/cat/cat_basket_front.png")
-const BASKET_META := "res://assets/sprites/cat/cat_basket.json"
-const FOOT := Vector2(44, 69)         # 칸 안 좌표 → 고양이 노드 좌표 (= -_sprite.offset)
-const HEAD_ROWS := 21                 # 바구니 안 햄스터 그림에서 보여 줄 윗부분 기본값 (cat_basket.json head_rows)
+## 햄스터를 잡으면 「바구니 멘 고양이」 시트로 바뀐다 (D48 A안, 사용자 그림 3장 → tools/cat_basket_art.gd).
+## 그림 속 햄스터는 지워 두었고, 실제 잡힌 햄스터 머리(반 크기)를 바구니 뒤 그림과 앞 가림 그림 사이에 그린다.
+## 칸 88×88, 발밑 (44, 85). 행·열 구성은 보통 시트와 같다 (걷기 0~3 = 몸 통통, 대기 4~7)
+const CARRY_SHEET := preload("res://assets/sprites/cat/cat_carry_4dir.png")
+const CARRY_FRONT := preload("res://assets/sprites/cat/cat_carry_front_4dir.png")
+const CARRY_META := "res://assets/sprites/cat/cat_carry.json"
+const FOOT := Vector2(44, 69)         # 보통 시트: 칸 안 좌표 → 고양이 노드 좌표 (= -_sprite.offset)
 const MAX_HEADS := 3
 
 ## 바구니에 담긴 햄스터 외형 ID (잡힌 순서)
 var carried: Array[String] = []
 
 var _sprite: Sprite2D
-var _harness: Sprite2D
-var _basket: Node2D
+var _front: Sprite2D
 var _heads: Node2D
-var _basket_anchors: Array = []
-var _basket_behind: Array = []
-var _ham_y := 8
-var _head_rows := HEAD_ROWS
-var _head_scale := 1.0
+var _carry := {}
 var _last_pos := Vector2.ZERO
 var _walk_t := 0.0
 var _idle_t := 0.0
@@ -82,70 +77,59 @@ func _ready() -> void:
 
 
 func _build_basket() -> void:
-	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BASKET_META))
-	_basket_anchors = meta["anchors"]
-	_basket_behind = meta["behind"]
-	_ham_y = int(meta["ham_y"])
-	_head_rows = int(meta.get("head_rows", HEAD_ROWS))
-	_head_scale = float(meta.get("head_scale", 1.0))
-	_harness = Sprite2D.new()
-	_harness.texture = HARNESS
-	_harness.hframes = 8
-	_harness.vframes = 4
-	_harness.centered = false
-	_harness.offset = -FOOT
-	_harness.visible = false
-	add_child(_harness)
-	_basket = Node2D.new()
-	_basket.visible = false
-	add_child(_basket)
-	var back := Sprite2D.new()
-	back.texture = BASKET_BACK
-	back.centered = false
-	back.offset = -Vector2(BASKET_BACK.get_size().x * 0.5, BASKET_BACK.get_size().y)
-	_basket.add_child(back)
+	_carry = JSON.parse_string(FileAccess.get_file_as_string(CARRY_META))
 	_heads = Node2D.new()
-	_basket.add_child(_heads)
-	var front := Sprite2D.new()
-	front.texture = BASKET_FRONT
-	front.centered = false
-	front.offset = back.offset
-	_basket.add_child(front)
+	_heads.visible = false
+	add_child(_heads)
+	_front = Sprite2D.new()
+	_front.texture = CARRY_FRONT
+	_front.hframes = 8
+	_front.vframes = 4
+	_front.centered = false
+	_front.offset = -Vector2(float(_carry["foot"][0]), float(_carry["foot"][1]))
+	_front.visible = false
+	add_child(_front)
 
 
 ## 붙잡은 햄스터를 등 바구니에 담는다 (look_id: 잡힐 때의 외형, 대장은 "leader")
 func carry(look_id: String) -> void:
 	carried.append(look_id)
-	_harness.visible = true
-	_basket.visible = true
+	if not _front.visible:
+		_sprite.texture = CARRY_SHEET
+		_sprite.offset = _front.offset
+		_front.visible = true
+		_heads.visible = true
 	for c in _heads.get_children():
+		_heads.remove_child(c)   # queue_free 만 하면 이번 프레임엔 아직 남아 개수가 틀린다
 		c.queue_free()
-	var shown := carried.slice(maxi(0, carried.size() - MAX_HEADS))
-	var sp := 5.0 * _head_scale * 2.0 if _head_scale < 1.0 else 5.0
-	var xs: Array = [[0.0], [-sp * 0.7, sp * 0.7], [-sp, sp, 0.0]][shown.size() - 1]
-	for i in shown.size():
+	var scale_k := float(_carry["head_scale"])
+	for look in carried.slice(maxi(0, carried.size() - MAX_HEADS)):
 		var head := Sprite2D.new()
-		head.texture = HamsterLook.sheet_for(shown[i])
+		head.texture = HamsterLook.sheet_for(look)
 		head.centered = false
 		head.region_enabled = true
-		head.region_rect = Rect2(4 * 32, 0, 32, _head_rows)   # 정면 대기 프레임 윗부분
 		# 햄스터 그림은 16px 도트를 2배로 키운 것이라 0.5배로 줄여도 깨지지 않는다
-		head.scale = Vector2(_head_scale, _head_scale)
-		head.position = Vector2(roundf(-16.0 * _head_scale + float(xs[i])), _ham_y - BASKET_BACK.get_size().y)
+		head.scale = Vector2(scale_k, scale_k)
 		_heads.add_child(head)
 	_place_basket()
 
 
-## 지금 프레임에 맞춰 멜빵·바구니 위치와 앞뒤 순서를 맞춘다
+## 지금 프레임에 맞춰 바구니 안 머리의 방향·위치를 맞춘다 (몸이 통통 튀면 같이)
 func _place_basket() -> void:
-	if not _basket.visible:
+	if not _front.visible:
 		return
 	var f := _sprite.frame
-	_harness.frame = f
-	var a: Array = _basket_anchors[f]
-	_basket.position = Vector2(float(a[0]), float(a[1])) - FOOT
-	# 정면을 볼 땐 바구니가 머리 뒤에 있다
-	move_child(_basket, 0 if _basket_behind[f / 8] else get_child_count() - 1)
+	_front.frame = f
+	var row := f / 8
+	var col := f % 8
+	var base: Array = _carry["heads"][row]
+	var bob := float(_carry["bob"][col])
+	var heads := _heads.get_children()
+	var xs: Array = [[0.0], [-3.0, 3.0], [-5.0, 5.0, 0.0]][heads.size() - 1] if not heads.is_empty() else []
+	for i in heads.size():
+		var h: Sprite2D = heads[i]
+		h.region_rect = Rect2(4 * 32, int(_carry["head_dir_row"][row]) * 32, 32, int(_carry["head_rows"]))
+		h.position = Vector2(float(base[0]) + float(xs[i]), float(base[1]) + bob)
 
 
 ## 실제로 움직인 방향으로 그림 방향을 고르고, 걷기/대기 프레임을 돌린다
