@@ -60,6 +60,10 @@ const STAGES := [
 	"res://data/stages/house_s03.tres",
 	"res://data/stages/house_s06.tres",
 	"res://data/stages/house_s07.tres",
+	# 챕터 3: 동네 마트 (시험 판 하나, 2026-12-09 맵 확인용 — 판 데이터는 나중에)
+	"res://data/stages/mart_s01.tres",
+	# 새 챕터 1 (1980년대 오래된 가정집) 빈 집 시험 판 — 챕터 1 화면에 함께 보인다 (D69)
+	"res://data/stages/house80_s00.tres",
 ]
 
 var seeds := 0

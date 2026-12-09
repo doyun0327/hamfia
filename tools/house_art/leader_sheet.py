@@ -1,4 +1,4 @@
-"""대장 햄찌(assets/sprites/hamster/mcp/hamster_leader_32.png) 4방향 걷기/대기 시트.
+"""대장 햄찌(assets/common/hamster/mcp/hamster_leader_32.png) 4방향 걷기/대기 시트.
 
 기존 정면 그림을 그대로 쓰고, 같은 픽셀·색으로 뒷모습과 옆모습을 만든다.
 시트: 32×32 칸, 행 = down, up, left, right / 열 = walk0..3, idle0..3
@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-SRC = ROOT / "assets" / "sprites" / "hamster" / "mcp" / "hamster_leader_32.png"
+SRC = ROOT / "assets" / "common" / "hamster" / "mcp" / "hamster_leader_32.png"
 OUT = ROOT / "build" / "house_raw" / "leader_sheet.png"
 
 COL = {
@@ -257,7 +257,7 @@ MEMBER_FURS = {
     "silver": ("#6e7484", "#a0a8b6", "#d4d9e2"),
     "choco": ("#2e1c16", "#4a2e22", "#6a4432"),
 }
-MEMBER_SRC = ROOT / "assets" / "sprites" / "hamster" / "mcp" / "hamster_brown_32.png"
+MEMBER_SRC = ROOT / "assets" / "common" / "hamster" / "mcp" / "hamster_brown_32.png"
 
 
 def build(scarf=True, front_src=SRC, hair=None):
@@ -272,7 +272,7 @@ if __name__ == "__main__":
     OUT.parent.mkdir(parents=True, exist_ok=True)
     build().save(OUT)
     print(OUT)
-    walk = ROOT / "assets" / "sprites" / "hamster" / "walk"
+    walk = ROOT / "assets" / "common" / "hamster" / "walk"
     for look, (h, H, L) in MEMBER_FURS.items():
         path = walk / f"member_{look}_4dir.png"
         build(False, MEMBER_SRC, {"h": h, "H": H, "L": L}).save(path)

@@ -1,6 +1,6 @@
 """챕터 1(자취생의 원룸) 물건 임시 그림. 표준 라이브러리만 쓴다 (Pillow 없이 PNG 를 직접 쓴다).
 
-사용: python3 tools/one_room/item_sprites.py  → assets/sprites/items/<id>.png
+사용: python3 tools/one_room/item_sprites.py  → asset_paths.item_png(<id>) (챕터별 items 또는 common/items)
 
 도형(사각형·타원)으로 채운 뒤 바깥 1px 외곽선을 자동으로 두른다. 정식 그림이 나오면 같은 이름으로 바꾼다.
 """
@@ -9,7 +9,7 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "assets" / "sprites" / "items"
+OUT = None   # 물건마다 asset_paths.item_png(id) (챕터별 폴더)
 OUTLINE = (58, 36, 34, 255)
 
 
@@ -197,8 +197,12 @@ SPRITES = {
 }
 
 if __name__ == "__main__":
-    OUT.mkdir(parents=True, exist_ok=True)
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    import asset_paths
     for name, fn in SPRITES.items():
         im = fn()
-        im.save(OUT / f"{name}.png")
+        out = asset_paths.item_png(name)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        im.save(out)
         print(name, im.w, im.h)

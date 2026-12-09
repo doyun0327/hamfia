@@ -1,7 +1,7 @@
 """해바라기씨(해씨) 그림: 사용자가 준 그림 두 장을 게임 크기로 줄인다 (2026-12-09).
 
 입력: build/seed_src/seed1.png (검은 씨 = 보통 해씨), build/seed_src/seed2.png (갈색·금색 씨 = 황금 해씨)
-출력: assets/sprites/items/sunflower_seed.png  (CELL_W×CELL_H 칸 2개 가로: 0 = 보통, 1 = 황금)
+출력: assets/common/items/sunflower_seed.png  (CELL_W×CELL_H 칸 2개 가로: 0 = 보통, 1 = 황금)
 줄이는 법: 원본 덩어리마다 가장 많은 색 (tools/cat_walk8.py shrink 와 같은 방법) → 원본처럼 진한 테두리 1px, 칸 아래 가운데 정렬.
 사용: python tools/items/seed_from_art.py
 """
@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import cat_walk8 as W  # noqa: E402
 
 SRC = ROOT / "build" / "seed_src"
-OUT = ROOT / "assets" / "sprites" / "items" / "sunflower_seed.png"
+OUT = ROOT / "assets" / "common" / "items" / "sunflower_seed.png"
 CELL_W, CELL_H = 12, 17
 TARGET_H = 15          # 테두리 1px 를 두르면 17 (더 작으면 줄무늬가 뭉개진다)
 INK = (26, 16, 16, 255)  # 원본의 진한 테두리 색

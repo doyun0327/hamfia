@@ -2,7 +2,7 @@
 
 사용:
   python3 tools/one_room/build_map.py check   # 같은 규칙으로 인간의 집 타일을 다시 만들어 map.json 과 같은지 검사
-  python3 tools/one_room/build_map.py map     # assets/maps/one_room/map.json 생성
+  python3 tools/one_room/build_map.py map     # assets/chapter1_oneroom/map/map.json 생성
 
 그림은 새로 그리지 않는다. 인간의 집 타일셋(tileset.png)과 가구 그림(props/*.png)을 그대로 쓰고
 (map.json 의 "asset_dir"), 가구 충돌 상자·밑으로 지나가기 정보도 인간의 집 map.json 에서 가져온다.
@@ -15,8 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-HOUSE = ROOT / "assets" / "maps" / "human_house"
-OUT = ROOT / "assets" / "maps" / "one_room"
+HOUSE = ROOT / "assets" / "chapter2_house" / "map"
+OUT = ROOT / "assets" / "chapter1_oneroom" / "map"
 TS = 32
 SPR_PAD = 2
 
@@ -228,7 +228,7 @@ def cmd_map():
     ids, count = tile_ids()
     data = {
         "name": "one_room", "label": "자취생의 원룸 (Chapter 1)",
-        "asset_dir": "res://assets/maps/human_house/",
+        "asset_dir": "res://assets/chapter2_house/map/",
         "tile_size": TS, "width": MW, "height": MH,
         "tileset": {"image": "tileset.png", "columns": 10, "count": count},
         "layers": {"floor": floor, "walls": walls},

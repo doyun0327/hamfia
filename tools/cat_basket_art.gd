@@ -5,8 +5,8 @@ extends SceneTree
 ## 3) 그림 속 햄스터를 지우고(자리 표시만 남김) 실제 잡힌 햄스터 머리를 넣을 자리·앞 가림 줄을 기록한다
 ## 4) 4방향(옆은 좌우 반전) × 8칸 시트 + 앞 가림 시트 + 자리 JSON
 ## 사용: SRC=/원본.webp Godot --headless --path . -s res://tools/cat_basket_art.gd
-##   → assets/sprites/cat/cat_carry_4dir.png (햄스터 뒤), cat_carry_front_4dir.png (햄스터 앞 가림), cat_carry.json
-##   원본은 assets/sprites/cat/source/cat_basket_ref.webp 에 둔다
+##   → assets/common/cat/cat_carry_4dir.png (햄스터 뒤), cat_carry_front_4dir.png (햄스터 앞 가림), cat_carry.json
+##   원본은 assets/common/cat/source/cat_basket_ref.webp 에 둔다
 ##   STEP=cut / STEP=hole 이면 확인용 그림만 OUT 폴더에 저장
 
 const BG_TOL := 0.10
@@ -278,7 +278,7 @@ const HEAD_ROWS := 18
 
 ## 실제 햄스터 머리 (반 크기): dir_row 0 = 정면, 1 = 뒷모습
 func _head(dir_row: int) -> Image:
-	var sheet := Image.load_from_file(ProjectSettings.globalize_path("res://assets/sprites/hamster/walk/member_golden_4dir.png"))
+	var sheet := Image.load_from_file(ProjectSettings.globalize_path("res://assets/common/hamster/walk/member_golden_4dir.png"))
 	sheet.convert(Image.FORMAT_RGBA8)
 	var r := sheet.get_region(Rect2i(4 * 32, dir_row * 32, 32, HEAD_ROWS))
 	r.resize(16, HEAD_ROWS / 2, Image.INTERPOLATE_NEAREST)
@@ -339,7 +339,7 @@ func _carve(src: Image, v: Dictionary) -> Dictionary:
 
 # --- 시트 -------------------------------------------------------------------
 
-const OUT_DIR := "res://assets/sprites/cat/"
+const OUT_DIR := "res://assets/common/cat/"
 const CELL := Vector2i(88, 88)
 const FOOT := Vector2i(44, 85)
 ## 걷기 0~3 은 몸을 통통 (위로 0/1/0/1), 대기 4~7 은 그대로

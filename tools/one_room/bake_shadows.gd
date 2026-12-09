@@ -3,7 +3,7 @@ extends SceneTree
 ## 규칙은 tools/house_art/build_map.py 와 같다: 가구 그림 아래쪽 절반의 실루엣을 (+4, +3) 옮겨 반투명으로.
 ## 사용: Godot --headless --path . -s res://tools/one_room/bake_shadows.gd
 
-const MAP_DIR := "res://assets/maps/one_room/"
+const MAP_DIR := "res://assets/chapter1_oneroom/map/"
 const ALPHA := 70
 
 

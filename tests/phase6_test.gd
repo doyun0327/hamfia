@@ -64,7 +64,7 @@ func _item(id: String) -> ItemData:
 func _q1_list() -> void:
 	Profile.reset()
 	var ids: Array[String] = []
-	for st in Profile.stage_list():
+	for st in _campaign_stages():
 		ids.append(st.id)
 	_expect(ids.slice(0, 10) == Array(ROOM_STAGES, TYPE_STRING, "", null), "Q1: chapter 1 should come first: %s" % [ids])
 	_expect(ids.size() == 17 and ids[10] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
@@ -381,3 +381,12 @@ func _q6_bundle() -> void:
 	_expect(m.bundle == null and fake.visible and fake.is_free(), "Q6: dropping the carry drops the bundle item too")
 	print("[Q6] bundle: coins delivered %d, drop returns item=%s" % [m.claimed_count("coin"), fake.is_free()])
 	await _close(m)
+
+
+## 정식 캠페인 판만 (시험용 판 house80_s00·mart_s01 은 빼고 순서를 본다)
+func _campaign_stages() -> Array[StageData]:
+	var out: Array[StageData] = []
+	for st in Profile.stage_list():
+		if st.id not in ["house80_s00", "mart_s01"]:
+			out.append(st)
+	return out

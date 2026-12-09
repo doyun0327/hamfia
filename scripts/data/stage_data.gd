@@ -5,7 +5,7 @@ extends Resource
 @export var id := ""
 @export var display_name := ""
 @export var place_name := ""
-## 맵 폴더 이름 (assets/maps/<map>/map.json): "one_room" 자취생의 원룸(챕터 1), "human_house" 인간의 집
+## 맵 이름 (HouseMap.MAP_DIRS → assets/chapterN_*/map/map.json): "one_room" 자취생의 원룸(챕터 1), "human_house" 인간의 집, "mart" 동네 마트
 @export var map := "human_house"
 ## 챕터 번호 (작전실에서 장소별로 묶어 보여 준다)
 @export var chapter := 2
@@ -67,7 +67,7 @@ func localized_desc() -> String:
 
 
 func localized_place() -> String:
-	var key := "stage.place.oneroom" if map == "one_room" else "stage.place.house"
+	var key: String = {"one_room": "stage.place.oneroom", "house_1980": "stage.place.house1980", "mart": "stage.place.mart"}.get(map, "stage.place.house")
 	return I18n.t(key, null, place_name)
 
 

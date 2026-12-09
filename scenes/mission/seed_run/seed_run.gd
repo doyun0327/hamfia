@@ -9,7 +9,7 @@ extends Node2D
 ## 그림 하나(Node2D)로 해씨 전부를 그린다. Map 의 마지막 자식으로 넣어 바닥 위·가구(World) 아래에 그린다.
 
 ## 해씨 그림: 사용자 그림을 줄인 것 (tools/items/seed_from_art.py). 칸 2개 가로: 0 = 보통, 1 = 황금
-const SEED_TEX := preload("res://assets/sprites/items/sunflower_seed.png")
+const SEED_TEX := preload("res://assets/common/items/sunflower_seed.png")
 const SEED_SIZE := Vector2(12, 17)
 const POUCH_CAP := 30
 const SEED_VALUE := 1

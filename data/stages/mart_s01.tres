@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mart_s01"
+display_name = "마트 둘러보기 (시험)"
+place_name = "동네 마트"
+map = "mart"
+chapter = 3
+order = 18
+description = "챕터 3 시험 판: 마트 전체가 열려 있어요. 과자 상자를 챙겨 자동문으로!"
+unlock_after = "house_s07"
+first_clear_reward = 0
+time_limit = 240.0
+time_events = {
+60: "남은 시간 1분!"
+}
+required = {
+"snack_box": 1
+}
+bonus_value = 600
+max_participants = 10
+max_concurrent_teams = 3
+loot = [{
+"item": "snack_box",
+"pos": Vector2(497, 830),
+"show": Vector2(497, 830)
+}, {
+"item": "phone",
+"pos": Vector2(250, 1290),
+"show": Vector2(250, 1290)
+}, {
+"item": "mug",
+"pos": Vector2(1050, 1000),
+"show": Vector2(1050, 1000)
+}, {
+"item": "coin",
+"pos": Vector2(150, 560),
+"show": Vector2(150, 560)
+}, {
+"item": "ring",
+"pos": Vector2(1450, 280),
+"show": Vector2(1450, 280)
+}, {
+"item": "wallet",
+"pos": Vector2(250, 280),
+"show": Vector2(250, 280)
+}]
+spots = []
+hidden = []
+notes = []
+cat_speed = 1.0
+open_rooms = []

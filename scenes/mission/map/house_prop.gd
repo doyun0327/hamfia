@@ -1,6 +1,6 @@
 class_name HouseProp
 extends Node2D
-## 집 맵의 가구·소품 하나 (assets/maps/human_house/props/*.png).
+## 집 맵의 가구·소품 하나 (assets/chapter2_house/map/props/*.png).
 ## 원점 = 발밑(sort_y). World(y-sort)에 넣으면 햄스터와 앞뒤가 맞게 그려진다.
 ## 햄스터가 뒤나 밑에 가려지면 반투명해져서 위치를 잃지 않는다.
 

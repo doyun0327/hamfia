@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
-MAP = ROOT / "assets" / "maps" / "human_house"
+MAP = ROOT / "assets" / "chapter2_house" / "map"
 NEW = ROOT / "build" / "restyle"
 OUT = ROOT / "build" / "screens"
 ITEMS = [("sofa_back", "소파"), ("wardrobe", "옷장"), ("desk", "책상"), ("dresser", "서랍장"), ("shoe_cabinet", "신발장")]

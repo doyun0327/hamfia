@@ -1,6 +1,6 @@
 class_name HouseMap
 extends Node2D
-## 작전 맵. assets/maps/<map_name>/map.json 을 읽어 만든다.
+## 작전 맵. 챕터 폴더의 map/map.json 을 읽어 만든다 (MAP_DIRS: assets/chapterN_*/map/).
 ## 인간의 집(human_house, Chapter 2)과 자취생의 원룸(one_room, Chapter 1)이 같은 형식을 쓴다.
 ## 원룸은 인간의 집 타일셋·가구 그림을 빌려 쓴다 (map.json "asset_dir").
 ## - 이 노드: 바닥·벽 타일, 벽 장식, 깔개, 가구 그림자, 출입구 표시 (항상 맨 아래)
@@ -9,8 +9,14 @@ extends Node2D
 ## - 경로: NavGrid (S/M/L)
 ## 맵 그림·배치는 tools/house_art/build_map.py, tools/one_room/build_map.py 가 만든다. 여기서는 읽기만 한다.
 
-const MAPS_DIR := "res://assets/maps/"
-const DIR := "res://assets/maps/human_house/"
+## 맵 이름 → 폴더 (그림은 챕터별로 나눠 둔다, tools/asset_paths.py)
+const MAP_DIRS := {
+	"one_room": "res://assets/chapter1_oneroom/map/",
+	"house_1980": "res://assets/chapter1_1980s/map/",
+	"human_house": "res://assets/chapter2_house/map/",
+	"mart": "res://assets/chapter3_mart/map/",
+}
+const DIR := "res://assets/chapter2_house/map/"
 const EXIT_COLOR := Color(0.45, 0.95, 0.55)
 
 ## 맵 폴더 이름 (Mission 은 스테이지의 map 으로 use_map() 을 부른다)
@@ -64,7 +70,7 @@ func _setup() -> void:
 
 
 func _load() -> void:
-	dir = MAPS_DIR + map_name + "/"
+	dir = map_dir(map_name)
 	var f := FileAccess.open(dir + "map.json", FileAccess.READ)
 	if f == null:
 		push_error("HouseMap: cannot open %smap.json (%s)" % [dir, error_string(FileAccess.get_open_error())])
@@ -104,9 +110,13 @@ func prop_texture(p_name: String) -> Texture2D:
 
 
 ## 맵 방 이름 → 표시 이름 (본부 작전실이 맵을 띄우지 않고 읽는다)
+static func map_dir(p_map: String) -> String:
+	return MAP_DIRS.get(p_map, "res://assets/%s/map/" % p_map)
+
+
 static func room_labels_of(p_map: String) -> Dictionary:
 	var out := {}
-	var text := FileAccess.get_file_as_string(MAPS_DIR + p_map + "/map.json")
+	var text := FileAccess.get_file_as_string(map_dir(p_map) + "map.json")
 	if text == "":
 		return out
 	var d: Dictionary = JSON.parse_string(text)
@@ -132,7 +142,7 @@ func solid_rects() -> Array[Rect2]:
 
 # --- 구역 잠금 (작전마다 열린 방이 다르다) ---------------------------------------------
 
-const DOOR_TEX := {2: "res://assets/sprites/doors/door_closed_2.png", 3: "res://assets/sprites/doors/door_closed_3.png"}
+const DOOR_TEX := {2: "res://assets/common/doors/door_closed_2.png", 3: "res://assets/common/doors/door_closed_3.png"}
 
 var _blockers: Array[Rect2] = []
 ## 닫힌 문: {rect(막는 영역), face(문 그림 영역, 없으면 Rect2()), caps(벽 윗면 칸 목록), vertical}

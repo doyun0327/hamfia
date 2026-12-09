@@ -24,7 +24,7 @@ import tiles16 as tiles  # noqa: E402
 SPR_PAD = 2
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "assets" / "maps" / "human_house"
+OUT = ROOT / "assets" / "chapter2_house" / "map"
 RAW = ROOT / "build" / "house_raw"
 TS = 32
 MW, MH = 44, 37

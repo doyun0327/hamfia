@@ -1,11 +1,11 @@
 // HAMFIA 인간의 집 — 햄스터 이동 · 애니메이션 · 카메라 · 충돌 (PC 웹, 방향키 전용)
-// 맵 데이터는 assets/maps/human_house/map.json (레이어·충돌)
-// 캐릭터는 대장 햄찌(assets/sprites/hamster/mcp/hamster_leader_32.png)를 4방향으로 늘린 assets/sprites/hamster/walk/leader_4dir.png
+// 맵 데이터는 assets/chapter2_house/map/map.json (레이어·충돌)
+// 캐릭터는 대장 햄찌(assets/common/hamster/mcp/hamster_leader_32.png)를 4방향으로 늘린 assets/common/hamster/walk/leader_4dir.png
 (() => {
   "use strict";
   const ROOT = "../../";
-  const MAP_DIR = ROOT + "assets/maps/human_house/";
-  const HAMSTER_SHEET = ROOT + "assets/sprites/hamster/walk/leader_4dir.png";
+  const MAP_DIR = ROOT + "assets/chapter2_house/map/";
+  const HAMSTER_SHEET = ROOT + "assets/common/hamster/walk/leader_4dir.png";
 
   // ---- 튜닝 값 ----
   const SPEED = 84;                 // px/s (맵 픽셀 기준, 약 2.6타일/초)

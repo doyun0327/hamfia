@@ -1,0 +1,239 @@
+"""1980년대 오래된 가정집 (새 챕터 1) — 빈 집 맵 (바닥·벽 타일만, 가구 없음).
+
+방 배치는 원룸(assets/chapter1_oneroom/map/map.json, 26×19칸)과 같은 크기·자리, 구역 3개:
+  거실 겸 안방(main) · 주방(kitchen, 현관문이 있는 쪽) · 화장실(bath)
+그림 느낌(사용자 사진): 아래 진한 호두색 나무 판넬(징두리) + 위 크림색 세로 홈 판넬, 꿀색 나무 마루, 진한 나무 몰딩.
+사용: python tools/house1980/build_map.py  → assets/chapter1_1980s/map/
+"""
+import json
+import random
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "mart"))
+import art as A  # noqa: E402  (rect, put, img, hexc 도우미)
+
+SRC = ROOT / "assets" / "chapter1_oneroom" / "map" / "map.json"
+OUT = ROOT / "assets" / "chapter1_1980s" / "map"
+TS = 32
+H = A.hexc
+
+# 방 → 구역
+ZONE = {"main": "home", "kitchen": "kitchen", "bath": "bathroom"}
+ZONE_LABEL = {"home": "거실 겸 안방", "kitchen": "주방", "bathroom": "화장실"}
+FLOOR_OF = {"main": "maru", "kitchen": "checker", "bath": "bath"}
+THEME_OF = {"home": "panel", "kitchen": "kitchen", "bathroom": "bath"}
+
+FLOORS = ["maru", "stone", "checker", "bath"]
+THEMES = ["panel", "kitchen", "bath"]
+ENDS = ["", "l", "r", "lr"]
+
+WALNUT = (H("4a2c1c"), H("6b4128"), H("3a2014"))     # 진한 호두색 (기본, 밝은, 어두운)
+CREAM = (H("efe4c8"), H("f8f0dc"), H("d8ccb0"))
+HONEY = (H("c98d4e"), H("dba566"), H("a86f38"))
+
+
+def tile_ids():
+    ids, n = {}, 0
+    for f in FLOORS:
+        ids[("floor", f)] = n; n += 1
+    for m in range(16):
+        ids[("cap", m)] = n; n += 1
+    for th in THEMES:
+        for e in ENDS:
+            for k in range(3):
+                ids[("face", th, e, k)] = n; n += 1
+    return ids, n
+
+
+def floor_tile(kind):
+    t = A.img(TS, TS)
+    rnd = random.Random(kind)
+    if kind == "maru":          # 꿀색 나무 마루: 가로 판 8px, 이음매 엇갈림, 결
+        A.rect(t, 0, 0, TS, TS, HONEY[0])
+        for i, y in enumerate(range(0, TS, 8)):
+            A.rect(t, 0, y, TS, 1, HONEY[2])
+            j = (i * 13) % TS
+            A.rect(t, j, y, 1, 8, HONEY[2])
+            for _ in range(3):
+                x = rnd.randrange(TS)
+                A.rect(t, x, y + 3 + rnd.randrange(3), rnd.randrange(4, 9), 1, HONEY[1])
+    elif kind == "stone":       # 현관 돌 타일
+        A.rect(t, 0, 0, TS, TS, H("a89c8c"))
+        A.rect(t, 0, 0, TS, 1, H("847a6c")); A.rect(t, 0, 0, 1, TS, H("847a6c"))
+        A.rect(t, 0, 16, TS, 1, H("847a6c")); A.rect(t, 16, 0, 1, 16, H("847a6c"))
+        for _ in range(14):
+            A.put(t, rnd.randrange(TS), rnd.randrange(TS), H("bdb2a2"))
+    elif kind == "checker":     # 주방 체크무늬 장판 (아이보리·연두)
+        for y in range(0, TS, 8):
+            for x in range(0, TS, 8):
+                A.rect(t, x, y, 8, 8, H("eee6c8") if (x // 8 + y // 8) % 2 == 0 else H("a9c27a"))
+    elif kind == "bath":        # 화장실 작은 하늘색 타일
+        A.rect(t, 0, 0, TS, TS, H("bfe0ea"))
+        for i in range(0, TS, 8):
+            A.rect(t, i, 0, 1, TS, H("f2f6f4")); A.rect(t, 0, i, TS, 1, H("f2f6f4"))
+    return t
+
+
+def cap_tile(mask):
+    """벽 윗면: 진한 호두색 + 바닥 쪽 가장자리 몰딩"""
+    t = A.img(TS, TS)
+    A.rect(t, 0, 0, TS, TS, WALNUT[2])
+    for y in range(2, TS, 6):
+        A.rect(t, 0, y, TS, 1, WALNUT[0])
+    for bit, r in ((1, (0, 0, TS, 3)), (4, (0, TS - 3, TS, 3)), (8, (0, 0, 3, TS)), (2, (TS - 3, 0, 3, TS))):
+        if mask & bit:
+            A.rect(t, *r, WALNUT[1])
+    return t
+
+
+def face_strip(theme):
+    s = A.img(TS, 96)
+    if theme == "panel":        # 크림 세로 홈 판넬 + 몰딩 띠 + 진한 나무 징두리
+        A.rect(s, 0, 0, TS, 6, WALNUT[1]); A.rect(s, 0, 5, TS, 1, WALNUT[2])      # 천장 몰딩
+        A.rect(s, 0, 6, TS, 52, CREAM[0])
+        for x in range(0, TS, 8):
+            A.rect(s, x, 6, 1, 52, CREAM[2]); A.rect(s, x + 1, 6, 1, 52, CREAM[1])
+        A.rect(s, 0, 58, TS, 4, WALNUT[1]); A.rect(s, 0, 61, TS, 1, WALNUT[2])     # 몰딩 띠
+        A.rect(s, 0, 62, TS, 28, WALNUT[0])                                        # 징두리 판넬
+        for x in range(0, TS, 16):
+            A.rect(s, x, 62, 1, 28, WALNUT[2]); A.rect(s, x + 1, 62, 1, 28, WALNUT[1])
+        A.rect(s, 0, 90, TS, 6, WALNUT[2])                                         # 걸레받이
+    elif theme == "kitchen":    # 아이보리 벽 + 연두 타일 (싱크대 쪽 벽)
+        A.rect(s, 0, 0, TS, 6, WALNUT[1])
+        A.rect(s, 0, 6, TS, 36, H("efe7cf"))
+        for y in range(42, 90, 8):
+            for x in range(0, TS, 8):
+                A.rect(s, x, y, 8, 8, H("b9d08e") if (x // 8 + y // 8) % 2 else H("cfe0a8"))
+            A.rect(s, 0, y, TS, 1, H("eef2e0"))
+        A.rect(s, 0, 90, TS, 6, WALNUT[2])
+    else:                       # 화장실: 하늘색 타일 벽 + 짙은 띠
+        A.rect(s, 0, 0, TS, 6, H("7a9aa6"))
+        for y in range(6, 90, 8):
+            A.rect(s, 0, y, TS, 8, H("cfe8ef"))
+            A.rect(s, 0, y, TS, 1, H("f2f6f4"))
+            for x in range(0, TS, 8):
+                A.rect(s, x, y, 1, 8, H("f2f6f4"))
+        A.rect(s, 0, 54, TS, 4, H("5f8fa6"))
+        A.rect(s, 0, 90, TS, 6, H("7a9aa6"))
+    return s
+
+
+def face_tiles(theme, end):
+    s = face_strip(theme)
+    if "l" in end:
+        A.rect(s, 0, 0, 2, 96, WALNUT[2])
+    if "r" in end:
+        A.rect(s, TS - 2, 0, 2, 96, WALNUT[2])
+    return [s.crop((0, k * TS, TS, (k + 1) * TS)) for k in range(3)]
+
+
+def front_door():
+    im = A.img(64, 32)
+    A.rect(im, 0, 0, 64, 32, WALNUT[2])
+    for i in range(2):
+        A.rect(im, 2 + i * 31, 2, 29, 28, WALNUT[0])
+        A.rect(im, 6 + i * 31, 6, 21, 8, WALNUT[1]); A.rect(im, 6 + i * 31, 18, 21, 8, WALNUT[1])
+    A.rect(im, 29, 14, 2, 4, H("d8b45a")); A.rect(im, 34, 14, 2, 4, H("d8b45a"))
+    return im
+
+
+def main():
+    src = json.loads(SRC.read_text(encoding="utf-8"))
+    MW, MH = src["width"], src["height"]
+    rooms = {k: v["rect_tiles"] for k, v in src["rooms"].items()}
+    doors = [d for d in src["doors"] if not d.get("front_door")]
+    fd = [d for d in src["doors"] if d.get("front_door")][0]["rect_tiles"]
+    ids, count = tile_ids()
+    OUT.mkdir(parents=True, exist_ok=True)
+    cols = 10
+    sheet = A.img(cols * TS, ((count + cols - 1) // cols) * TS)
+    tiles = {ids[("floor", f)]: floor_tile(f) for f in FLOORS}
+    tiles.update({ids[("cap", m)]: cap_tile(m) for m in range(16)})
+    for th in THEMES:
+        for e in ENDS:
+            for k, t in enumerate(face_tiles(th, e)):
+                tiles[ids[("face", th, e, k)]] = t
+    for i, t in tiles.items():
+        sheet.alpha_composite(t, ((i % cols) * TS, (i // cols) * TS))
+    sheet.save(OUT / "tileset.png")
+    (OUT / "props").mkdir(exist_ok=True)
+    front_door().save(OUT / "props" / "front_door.png")
+    Image.new("RGBA", (MW * TS, MH * TS), (0, 0, 0, 0)).save(OUT / "shadows.png")
+
+    # 타일 층: 인간의 집과 같은 규칙 (방 이름 대신 구역 테마)
+    g = [["#"] * MW for _ in range(MH)]
+    for name, (x0, y0, x1, y1) in rooms.items():
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                g[y][x] = name
+    for d in doors:
+        x0, y0, x1, y1 = d["rect_tiles"]
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                g[y][x] = d["room"]
+
+    def wall(x, y):
+        return not (0 <= x < MW and 0 <= y < MH) or g[y][x] == "#"
+
+    def face_index(x, y):
+        for k in range(1, 4):
+            if wall(x, y - k):
+                return k - 1
+        return None
+
+    floor = [[-1] * MW for _ in range(MH)]
+    walls = [[-1] * MW for _ in range(MH)]
+    coll = [[0] * MW for _ in range(MH)]
+    for y in range(MH):
+        for x in range(MW):
+            if wall(x, y):
+                m = 0
+                for bit, (dx, dy) in ((1, (0, -1)), (2, (1, 0)), (4, (0, 1)), (8, (-1, 0))):
+                    if 0 <= x + dx < MW and 0 <= y + dy < MH and not wall(x + dx, y + dy):
+                        m |= bit
+                walls[y][x] = ids[("cap", m)]
+                coll[y][x] = 1
+                continue
+            room = g[y][x]
+            floor[y][x] = ids[("floor", FLOOR_OF[room])]
+            k = face_index(x, y)
+            if k is not None:
+                def is_face(xx):
+                    return not wall(xx, y) and face_index(xx, y) is not None
+                end = ("l" if not wall(x - 1, y) and not is_face(x - 1) else "") + ("r" if not wall(x + 1, y) and not is_face(x + 1) else "")
+                walls[y][x] = ids[("face", THEME_OF[ZONE[room]], end, k)]
+                coll[y][x] = 1
+    for x in (fd[0], fd[0] + 1):
+        walls[fd[1]][x] = -1
+        coll[fd[1]][x] = 1
+
+    data = {
+        "name": "house_1980", "label": "1980년대 오래된 가정집 (Chapter 1, 빈 집)",
+        "asset_dir": "res://assets/chapter1_1980s/map/",
+        "tile_size": TS, "width": MW, "height": MH,
+        "tileset": {"image": "tileset.png", "columns": cols, "count": count},
+        "layers": {"floor": floor, "walls": walls},
+        "shadows": "shadows.png",
+        "collision_tiles": coll,
+        # 방은 인간의 집 그대로(문 잠금 단위), 구역(zone)은 3개: 집·주방·화장실
+        "rooms": {k: {"label": ZONE_LABEL[ZONE[k]], "zone": ZONE[k], "rect_tiles": list(v), "floor": FLOOR_OF[k]} for k, v in rooms.items()},
+        "zones": ZONE_LABEL,
+        "doors": src["doors"],
+        "cap_tiles": {"h": ids[("cap", 1 | 4)], "v": ids[("cap", 2 | 8)]},
+        "exit_rect": src.get("exit_rect", [112, 1064, 96, 84]), "spawn": src.get("spawn", [160, 1040]),
+        "hide_spots": src.get("hide_spots", []), "patrol": src.get("patrol", []),
+        "draw_order": ["floor", "walls", "wall_decor", "rugs", "shadows", "objects(sort_y)"],
+        "objects": [{"id": "front_door", "sprite": "props/front_door.png", "x": fd[0] * TS, "y": fd[1] * TS,
+                     "w": 64, "h": 32, "layer": "wall_decor", "kind": "wall", "sort_y": fd[1] * TS + 32,
+                     "collision": [], "room": "kitchen"}],
+    }
+    (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("house_1980 empty map:", MW, "x", MH, "tiles", count)
+
+
+if __name__ == "__main__":
+    main()

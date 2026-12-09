@@ -8,7 +8,7 @@ const HQ_SCENE := preload("res://scenes/hq/HQ.tscn")
 const MISSION_SCENE := preload("res://scenes/mission/Mission.tscn")
 
 
-const UI_FONT := "res://assets/fonts/NanumGothic-Regular.ttf"   # 나눔고딕 (OFL). 한글·영문 공용
+const UI_FONT := "res://assets/common/fonts/NanumGothic-Regular.ttf"   # 나눔고딕 (OFL). 한글·영문 공용
 
 
 func _ready() -> void:

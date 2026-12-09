@@ -3,7 +3,7 @@
 입력: build/cat_src/carry_v4/cat_carry_sheet.webp (배경 투명, 바구니는 비어 있음, 2026-12-09 네 번째 판)
   줄 = 정면 · 앞 비스듬히(왼쪽 아래) · 옆(왼쪽) · 뒤 비스듬히(왼쪽 위) · 뒷모습, 칸 = 서 있기 + 걷기 4칸
   바구니 없는 시트(tools/cat_walk8.py)와 같은 배율로 줄인다
-출력 (assets/sprites/cat/):
+출력 (assets/common/cat/):
   cat_carry_8dir.png        고양이 + 바구니 (햄스터보다 뒤) 128×96 칸, 8행 × 9열 (걷기 0~4 = 원본 5칸, 대기 5~8)
   cat_carry_front_8dir.png  햄스터 머리보다 앞에 그릴 칸 (옆·뒤: 바구니 몸통, 정면: 고양이 머리)
   cat_carry.json            {"cell", "foot", "heads": 행마다 열마다 [x, y] (반 크기 머리 왼쪽 위, 발밑 기준),
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import cat_walk8 as W  # noqa: E402
 
-OUT = ROOT / "assets" / "sprites" / "cat"
+OUT = ROOT / "assets" / "common" / "cat"
 SHEET = "cat_carry_sheet"
 SRC = ROOT / "build" / "cat_src" / "carry_v4"
 CW, CH = 128, 96      # 바구니 멘 옆모습(꼬리 포함 약 85px)이 잘리지 않게

@@ -3,14 +3,14 @@ extends RefCounted
 ## 외형 ID + 캐릭터 크기 → 텍스처. 작전·본부·영입 화면이 같이 쓴다.
 ## Phase 1은 tools/make_temp_sprites.py 로 만든 임시 그림을 쓴다.
 
-const TEMP_DIR := "res://assets/sprites/hamster/temp/"
+const TEMP_DIR := "res://assets/common/hamster/temp/"
 const SIZES: Array[int] = [24, 32]
 const FOLLOWER_LOOKS: Array[String] = [
 	"golden", "white", "gray", "black", "cream", "cocoa", "orange", "silver", "choco",
 ]
 
 ## 4방향 걷기/대기 시트 (tools/house_art/leader_sheet.py 로 만든다)
-const WALK_DIR := "res://assets/sprites/hamster/walk/"
+const WALK_DIR := "res://assets/common/hamster/walk/"
 
 static var _cache := {}
 

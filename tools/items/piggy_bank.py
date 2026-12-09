@@ -1,6 +1,6 @@
 """챕터 2 전설 보물 '황금 저금통' 아이콘 (44×36, 다른 물건 아이콘과 같은 납작한 그림체).
 
-사용: python tools/items/piggy_bank.py  →  assets/sprites/items/piggy_bank.png
+사용: python tools/items/piggy_bank.py  →  assets/chapter2_house/items/piggy_bank.png
 """
 import sys
 from pathlib import Path
@@ -81,7 +81,9 @@ def main():
                 add.append((x, y))
     for p in add:
         px[p] = C["out"]
-    out = ROOT / "assets" / "sprites" / "items" / "piggy_bank.png"
+    sys.path.insert(0, str(ROOT / "tools"))
+    import asset_paths
+    out = asset_paths.item_png("piggy_bank")
     im.save(out)
     print("saved", out)
 

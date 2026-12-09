@@ -1,8 +1,8 @@
 """임시 인게임 햄스터 스프라이트 생성기 (Phase 1 크기 비교용).
 
-고해상도 대장 그림(assets/characters/thief_*.png)을 24px / 32px 높이로 줄이고,
+고해상도 대장 그림(assets/common/characters/thief_*.png)을 24px / 32px 높이로 줄이고,
 머리카락·귀의 갈색만 다른 털색으로 바꿔 동료 후보 임시 그림을 만든다.
-정식 스프라이트가 나오면 assets/sprites/hamster/temp/ 는 통째로 교체한다.
+정식 스프라이트가 나오면 assets/common/hamster/temp/ 는 통째로 교체한다.
 
 사용: python tools/make_temp_sprites.py
 """
@@ -12,8 +12,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "assets" / "characters"
-OUT = ROOT / "assets" / "sprites" / "hamster" / "temp"
+SRC = ROOT / "assets" / "common" / "characters"
+OUT = ROOT / "assets" / "common" / "hamster" / "temp"
 SIZES = (24, 32)
 
 # 동료 임시 털색: id -> (바탕 그림, 털 기준 RGB)

@@ -7,14 +7,14 @@
   walk: 0·2 = 한쪽 발 들기, 1·3 = 몸 1도트 올라감
   idle: 0 기본, 1 숨쉬기(머리 1도트 내려감), 2 귀 까딱, 3 눈 깜빡
 
-사용: python tools/house_art/hamster16.py → assets/sprites/hamster/walk/*_4dir.png
+사용: python tools/house_art/hamster16.py → assets/common/hamster/walk/*_4dir.png
 """
 from pathlib import Path
 
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-WALK = ROOT / "assets" / "sprites" / "hamster" / "walk"
+WALK = ROOT / "assets" / "common" / "hamster" / "walk"
 N = 16
 
 COL = {

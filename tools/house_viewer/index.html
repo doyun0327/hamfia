@@ -19,7 +19,7 @@
 <div id="hint"></div>
 <script>
 // 맵 데이터는 프로젝트 루트 기준 경로에서 읽는다 (python -m http.server 를 루트에서 실행).
-const MAP_DIR = "../../assets/maps/human_house/";
+const MAP_DIR = "../../assets/chapter2_house/map/";
 const LAYERS = ["floor", "walls", "wall_decor", "rugs", "shadows", "objects"];
 const show = Object.fromEntries(LAYERS.map(l => [l, true]));
 let showCollision = false, showGrid = false, scale = 0, map, tileset, shadowImg;

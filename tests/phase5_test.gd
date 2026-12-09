@@ -41,6 +41,7 @@ func _ready() -> void:
 	await _p12_energy_bar()
 	await _p13_bubble_wrap()
 	await _p14_seed_run()
+	_p15_mart_map()
 	print("")
 	if _fails.is_empty():
 		print("PHASE5 TEST: PASS")
@@ -270,18 +271,18 @@ func _p9_treat() -> void:
 
 func _p10_stages() -> void:
 	var ids: Array[String] = []
-	for st in Profile.stage_list():
+	for st in _campaign_stages():
 		ids.append(st.id)
-	_expect(ids.slice(10) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
+	_expect(ids.slice(10, 17) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
 	# 챕터 2 (D56): 3마리부터 시작해 8마리로, 앞 판을 깨야 다음 판, 마지막은 전설 보물
 	var needs: Array[int] = []
 	var prev := "room_s10"
-	for st in Profile.stage_list().slice(10):
+	for st in _campaign_stages().slice(10, 17):
 		needs.append(Profile.needed_crew(st))
 		_expect(st.unlock_after == prev and st.chapter == 2, "P10: %s should unlock after %s (chapter %d)" % [st.id, prev, st.chapter])
 		prev = st.id
 	_expect(needs == [3, 3, 3, 3, 5, 7, 8], "P10: chapter 2 needed crew %s" % [needs])
-	var last: StageData = Profile.stage_list()[-1]
+	var last: StageData = _campaign_stages()[16]   # 챕터 2 마지막
 	_expect(load("res://data/items/%s.tres" % last.required.keys()[0]).is_legendary(), "P10: chapter 2 ends with a legendary treasure")
 	Profile.reset()
 	var m := await _campaign(S5, true)
@@ -430,3 +431,31 @@ func _p14_seed_run() -> void:
 	m2.queue_free()
 	await get_tree().process_frame
 
+
+## P15 챕터 3 마트 맵 (tools/mart/build_map.py): 구역 10개, 모두 열면 출발점에서 다 갈 수 있고, 1판(입구+과일)만 열면 나머지는 문으로 막힌다
+func _p15_mart_map() -> void:
+	var map := HouseMap.new()
+	add_child(map)
+	map.use_map("mart")
+	_expect(map.data["rooms"].size() == 10, "P15: mart has 10 zones (%d)" % map.data["rooms"].size())
+	var reach := {}
+	for p in map.nav.walkable_points("S", map.spawn_point, 2):
+		reach[map.room_at(p)] = true
+	for r: String in map.data["rooms"]:
+		_expect(reach.has(r), "P15: zone %s reachable from the entrance" % r)
+	map.close_doors(["front", "produce"])
+	var reach2 := {}
+	for p in map.nav.walkable_points("S", map.spawn_point, 2):
+		reach2[map.room_at(p)] = true
+	_expect(reach2.has("produce") and not reach2.has("snack") and not reach2.has("meat") and not reach2.has("freezer"), "P15: stage 1 doors lock the other zones (%s)" % [reach2.keys()])
+	print("[P15] mart: %d zones, %d doors locked for stage 1" % [map.data["rooms"].size(), map.closed_doors.size()])
+	map.queue_free()
+
+
+## 정식 캠페인 판만 (시험용 판 house80_s00·mart_s01 은 빼고 순서를 본다)
+func _campaign_stages() -> Array[StageData]:
+	var out: Array[StageData] = []
+	for st in Profile.stage_list():
+		if st.id not in ["house80_s00", "mart_s01"]:
+			out.append(st)
+	return out

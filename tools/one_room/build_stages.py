@@ -11,7 +11,11 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-MAP = json.loads((ROOT / "assets" / "maps" / "one_room" / "map.json").read_text(encoding="utf-8"))
+import sys  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools"))
+import asset_paths  # noqa: E402
+
+MAP = json.loads((ROOT / "assets" / "chapter1_oneroom" / "map" / "map.json").read_text(encoding="utf-8"))
 OBJ = {o["id"]: o for o in MAP["objects"]}
 
 # ---------------------------------------------------------------- 물건 (계획서 §5.3 가안)
@@ -167,7 +171,7 @@ def write_item(iid, spec):
     lines = [
         '[gd_resource type="Resource" script_class="ItemData" format=3]', "",
         '[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]',
-        '[ext_resource type="Texture2D" path="res://assets/sprites/items/%s.png" id="2"]' % iid, "",
+        '[ext_resource type="Texture2D" path="%s" id="2"]' % asset_paths.item_res(iid), "",
         "[resource]", 'script = ExtResource("1")',
         "id = %s" % val(iid), "display_name = %s" % val(name), 'icon = ExtResource("2")',
     ]

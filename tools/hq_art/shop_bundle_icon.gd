@@ -1,8 +1,8 @@
 extends SceneTree
-## 상점 아이콘 띠(assets/hq/shop_icons.png, 16px 칸)에 「도둑 보따리」(index 6)를 그려 붙인다.
+## 상점 아이콘 띠(assets/common/ui/shop_icons.png, 16px 칸)에 「도둑 보따리」(index 6)를 그려 붙인다.
 ## 초록 바탕에 흰 덩굴무늬 보자기, 위에 묶은 매듭. 이미 7칸이면 7번째 칸을 다시 그린다.
 ## 사용: Godot --headless --path . -s res://tools/hq_art/shop_bundle_icon.gd
-const PATH := "res://assets/hq/shop_icons.png"
+const PATH := "res://assets/common/ui/shop_icons.png"
 const INDEX := 6
 const INK := Color("3a2b2e")
 const G0 := Color("2f8a4e")

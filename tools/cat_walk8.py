@@ -3,7 +3,7 @@
 입력: build/cat_src/walk_v2/cat_walk_sheet.webp (배경 투명)
   줄 = 정면 · 앞 비스듬히(왼쪽 아래) · 옆(왼쪽) · 뒤 비스듬히(왼쪽 위) · 뒷모습
   칸 = 서 있기 + 걷기 4칸. 칸들이 같은 간격으로 놓여 있어서 칸 안 자리를 그대로 살린다 (걷는 동안 몸이 제자리)
-출력: assets/sprites/cat/cat_8dir.png  (128×72 칸, 8행 × 14열)
+출력: assets/common/cat/cat_8dir.png  (128×72 칸, 8행 × 14열)
   행 = down, up, left, right, down_left, down_right, up_left, up_right (오른쪽은 왼쪽 그림 좌우 반전)
   열 = walk0..9 (walk_cycle: 정면·뒤는 왼발 5칸 + 반전 오른발 5칸, 옆·비스듬히는 1→5→1 왕복), idle0..3 (1칸: 기본 / 숨쉬기 / 기본 / 눈 깜빡임)
   칸 안의 (64, 71) 이 발밑. 모든 줄을 같은 배율(정면 키 62px)로 줄인다.
@@ -16,7 +16,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "build" / "cat_src" / "walk_v2"
 SHEET = "cat_walk_sheet"
-OUT = ROOT / "assets" / "sprites" / "cat" / "cat_8dir.png"
+OUT = ROOT / "assets" / "common" / "cat" / "cat_8dir.png"
 CW, CH = 128, 72      # 옆모습(꼬리 포함 약 76px)이 잘리지 않게 넉넉히
 FOOT = (64, 71)
 FRONT_H = 62          # 정면 키 (px) → 모든 줄 같은 배율

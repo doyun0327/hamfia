@@ -49,7 +49,7 @@ var _treat_walk_t := 0.0   # 간식까지 가는 데 너무 오래 걸리면 포
 
 ## 그림: 사용자가 준 걷기 그림 한 장(정면·앞 비스듬히·옆·뒤 비스듬히·뒷모습 × 5칸)으로 만든 8방향 시트 (tools/cat_walk8.py)
 ## 행 down/up/left/right/down_left/down_right/up_left/up_right, 열 walk0..9 idle0..3. 칸(128×72) 안의 (64, 71) 이 발밑
-const SHEET := preload("res://assets/sprites/cat/cat_8dir.png")
+const SHEET := preload("res://assets/common/cat/cat_8dir.png")
 ## 열: 걷기 0~9 (원본 25칸 모두: 정면·뒤는 왼발 5칸 + 반전 오른발 5칸, 옆·비스듬히는 1→5→1 왕복, tools/cat_walk8.py walk_cycle) + 대기 10~13
 const WALK_N := 10
 const COLS := WALK_N + 4
@@ -63,9 +63,9 @@ const IDLE_SEQ := [[0, 1.6], [3, 0.14], [0, 1.2], [2, 0.18], [0, 0.1], [2, 0.18]
 ## 그림 속 바구니는 비어 있고, 실제 잡힌 햄스터 머리(반 크기)를 고양이 그림과 앞 가림 그림 사이에 그린다
 ## (옆·뒤: 바구니 테두리 위로 얼굴, 정면: 바구니가 머리 뒤라 고양이 머리 위로 빼꼼). 칸 128×96, 발밑 (64, 93).
 ## 행·열 구성은 보통 시트와 같다 (걷기 0~7, 대기 8~11). 머리 자리는 칸마다 json "heads"[행][열]
-const CARRY_SHEET := preload("res://assets/sprites/cat/cat_carry_8dir.png")
-const CARRY_FRONT := preload("res://assets/sprites/cat/cat_carry_front_8dir.png")
-const CARRY_META := "res://assets/sprites/cat/cat_carry.json"
+const CARRY_SHEET := preload("res://assets/common/cat/cat_carry_8dir.png")
+const CARRY_FRONT := preload("res://assets/common/cat/cat_carry_front_8dir.png")
+const CARRY_META := "res://assets/common/cat/cat_carry.json"
 const FOOT := Vector2(64, 69)         # 보통 시트: 칸 안 좌표 → 고양이 노드 좌표 (= -_sprite.offset)
 const MAX_HEADS := 3
 

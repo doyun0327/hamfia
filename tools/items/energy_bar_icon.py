@@ -1,6 +1,6 @@
 """상점 아이콘 '해씨 에너지바' (16×16, 다른 상점 아이콘처럼 테두리 없는 2~3톤).
 
-assets/hq/shop_icons.png 의 8번째 칸(x = 7 × 16)에 그린다. 칸이 없으면 그림을 넓힌다 (여러 번 돌려도 같은 결과).
+assets/common/ui/shop_icons.png 의 8번째 칸(x = 7 × 16)에 그린다. 칸이 없으면 그림을 넓힌다 (여러 번 돌려도 같은 결과).
 사용: python tools/items/energy_bar_icon.py
 """
 import sys
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools" / "house_art"))
 import pal  # noqa: E402
 
 SLOT = 7
-ATLAS = ROOT / "assets" / "hq" / "shop_icons.png"
+ATLAS = ROOT / "assets" / "common" / "ui" / "shop_icons.png"
 C = {k: pal.rgb(pal.IDX[n]) + (255,) for k, n in {
     "w": "t1", "W": "t2", "h": "t3",     # 포장지 (주황 갈색 / 밝은 / 하이라이트)
     "e": "t0",                           # 끝 주름 (진한 갈색)

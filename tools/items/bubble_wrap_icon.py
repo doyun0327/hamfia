@@ -1,6 +1,6 @@
 """상점 아이콘 '뽁뽁이 갑옷' (16×16, 테두리 없는 2~3톤): 살짝 기운 투명한 파란 뽁뽁이 판 + 동그란 공기방울.
 
-assets/hq/shop_icons.png 의 9번째 칸(x = 8 × 16)에 그린다. 칸이 없으면 그림을 넓힌다 (여러 번 돌려도 같은 결과).
+assets/common/ui/shop_icons.png 의 9번째 칸(x = 8 × 16)에 그린다. 칸이 없으면 그림을 넓힌다 (여러 번 돌려도 같은 결과).
 사용: python tools/items/bubble_wrap_icon.py
 """
 import sys
@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "tools" / "house_art"))
 import pal  # noqa: E402
 
 SLOT = 8
-ATLAS = ROOT / "assets" / "hq" / "shop_icons.png"
+ATLAS = ROOT / "assets" / "common" / "ui" / "shop_icons.png"
 C = {k: pal.rgb(pal.IDX[n]) + (255,) for k, n in {
     "s": "b2", "S": "b1",          # 판 (밝은 / 그늘)
     "o": "b4", "O": "s5",          # 공기방울 / 반짝

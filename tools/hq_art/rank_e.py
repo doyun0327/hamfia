@@ -1,6 +1,6 @@
 """본부 E등급 그림 「작은 비밀 아지트」 (168×100, hq_rank_f.png 와 같은 팔레트·크기).
 
-사용: python3 tools/hq_art/rank_e.py  → assets/hq/hq_rank_e.png
+사용: python3 tools/hq_art/rank_e.py  → assets/common/ui/hq_rank_e.png
 종이상자(F)에서 한 단계 자란 모습: 나무 과일상자 집 + 병뚜껑 빨간 지붕 + 깡통 굴뚝 + 등불 + 도적단 깃발.
 """
 import sys
@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "one_room"))
 from item_sprites import Canvas, hexc  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "assets" / "hq" / "hq_rank_e.png"
+OUT = ROOT / "assets" / "common" / "ui" / "hq_rank_e.png"
 
 INK = hexc("3a2b2e")
 DARK = hexc("3e2a2a")

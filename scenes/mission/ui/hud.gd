@@ -83,7 +83,7 @@ func _ready() -> void:
 
 ## 한글 글꼴: 나눔고딕 (assets/fonts, OFL). 없으면 시스템 글꼴 (데스크톱만 한글이 보임)
 func _make_font() -> Font:
-	for p in ["res://assets/fonts/NanumGothic-Regular.ttf"]:
+	for p in ["res://assets/common/fonts/NanumGothic-Regular.ttf"]:
 		if ResourceLoader.exists(p):
 			return load(p)
 	var sf := SystemFont.new()

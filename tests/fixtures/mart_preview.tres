@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "mart_preview"
+display_name = "마트 맵 미리보기 (테스트용)"
+place_name = "동네 마트"
+map = "mart"
+chapter = 3
+order = 0
+time_limit = 600.0
+required = {}
+bonus_value = 0
+max_participants = 4
+loot = []
+spots = []
+hidden = []
+notes = []
+cat_speed = 1.0
+open_rooms = []
