@@ -1,0 +1,158 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "house_s04"
+display_name = "빨래하는 날"
+place_name = "인간의 집"
+order = 12
+description = "샤워볼 두 개를 찾아라! 고양이가 침실과 화장실을 오가요"
+unlock_after = "house_s01"
+first_clear_reward = 120
+time_limit = 150.0
+time_events = {
+10: "현관문 밖에서 발소리가 들려요…",
+30: "집사가 집 근처에 도착했어요!",
+60: "남은 시간 1분!"
+}
+required = {
+"shower_puff": 2
+}
+bonus_value = 310
+max_participants = 10
+max_concurrent_teams = 3
+loot = [{
+"item": "shower_puff",
+"pos": Vector2(600, 298),
+"show": Vector2(604, 252)
+}, {
+"item": "sock",
+"pos": Vector2(240, 302),
+"show": Vector2(228, 252)
+}]
+spots = [{
+"prop": "e_shoecab",
+"name": "신발장",
+"crew": 1,
+"time": 2.0,
+"front": Vector2(258, 900),
+"open": "shoe_cabinet_open",
+"hint": "냄새나는 신발들 틈에 끼워 뒀지 아마…"
+}, {
+"prop": "l_tvcab",
+"name": "TV장",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(684, 912),
+"open": "tv_cabinet_open",
+"hint": "TV 밑 문 달린 칸에 넣어 놨어."
+}, {
+"prop": "l_sofa",
+"name": "소파 방석",
+"crew": 3,
+"time": 2.5,
+"front": Vector2(684, 1028),
+"open": "sofa_back_open",
+"hint": "소파 방석 밑이면 아무도 모를 거야."
+}, {
+"prop": "bed_dresser",
+"name": "분홍 서랍장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(85, 174),
+"open": "dresser_open",
+"hint": "분홍 서랍장 맨 윗칸에 있어."
+}, {
+"prop": "bed_ns_l",
+"name": "스탠드 협탁",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(174, 186),
+"open": "nightstand_open",
+"hint": "침대 옆, 스탠드 놓인 협탁 서랍에."
+}, {
+"prop": "bed_ns_r",
+"name": "알람시계 협탁",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(354, 186),
+"open": "nightstand_open",
+"hint": "알람시계 있는 협탁 서랍에."
+}, {
+"prop": "bed_wardrobe",
+"name": "옷장",
+"crew": 2,
+"time": 2.5,
+"front": Vector2(444, 196),
+"open": "wardrobe_open",
+"hint": "큰 옷장 안, 옷 사이에 숨겨 뒀어."
+}, {
+"prop": "bed_laundry",
+"name": "빨래 바구니",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(463, 282),
+"open": "laundry_basket_open",
+"hint": "빨래 바구니에 섞여 들어간 것 같아…"
+}, {
+"prop": "bath_vanity",
+"name": "세면대 수납장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(789, 190),
+"open": "vanity_open",
+"hint": "세면대 밑 수납장에 뒀던가?"
+}, {
+"prop": "st_desk",
+"name": "책상 서랍",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(1215, 212),
+"open": "desk_open",
+"hint": "서재 책상 서랍 깊숙이."
+}, {
+"prop": "st_boxes",
+"name": "이사 상자",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(944, 472),
+"open": "boxes_open",
+"hint": "이사 상자, 아직 열지도 않았는데…"
+}, {
+"prop": "k_counter",
+"name": "주방 서랍장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(1077, 918),
+"open": "counter_plain_open",
+"hint": "주방 서랍장 아래 칸에."
+}]
+hidden = [{
+"item": "shower_puff",
+"spots": ["bed_laundry", "bath_vanity", "k_counter", "e_shoecab"]
+}, {
+"item": "sock",
+"spots": ["bed_laundry", "e_shoecab", "k_counter", "bath_vanity"]
+}, {
+"item": "sock",
+"spots": ["bed_laundry", "e_shoecab", "k_counter", "bath_vanity"]
+}, {
+"item": "ring",
+"spots": ["bed_ns_l", "bed_ns_r", "st_desk", "bed_dresser"]
+}]
+notes = [{
+"name": "복도 콘솔 쪽지",
+"pos": Vector2(360, 684),
+"mark": Vector2(372, 616),
+"about": "shower_puff"
+}, {
+"name": "냉장고 메모",
+"pos": Vector2(1004, 918),
+"mark": Vector2(1013, 826),
+"about": "ring"
+}]
+cat_patrol = [Vector2(300, 420), Vector2(240, 690), Vector2(720, 690), Vector2(690, 400)]
+cat_speed = 0.9
+open_rooms = ["entrance", "hall", "bedroom", "bathroom"]

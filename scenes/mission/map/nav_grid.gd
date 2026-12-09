@@ -47,6 +47,26 @@ func cell_of(p: Vector2) -> Vector2i:
 	return Vector2i(clampi(int(p.x / CELL), 0, size_cells.x - 1), clampi(int(p.y / CELL), 0, size_cells.y - 1))
 
 
+## from 에서 걸어서 갈 수 있는 빈 칸들의 가운데 (step 칸마다 하나). 해씨 줍기 판에서 해씨를 흩어 놓을 자리
+func walkable_points(size_key: String, from: Vector2, step := 2) -> Array[Vector2]:
+	var g: AStarGrid2D = grids[size_key]
+	var start := nearest_free(size_key, from)
+	var seen := {start: true}
+	var queue: Array[Vector2i] = [start]
+	var out: Array[Vector2] = []
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_back()
+		if c.x % step == 0 and c.y % step == 0:
+			out.append(Vector2(c) * CELL + Vector2(CELL, CELL) * 0.5)
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n.x < 0 or n.y < 0 or n.x >= size_cells.x or n.y >= size_cells.y or seen.has(n) or g.is_point_solid(n):
+				continue
+			seen[n] = true
+			queue.append(n)
+	return out
+
+
 func is_free(size_key: String, p: Vector2) -> bool:
 	return not grids[size_key].is_point_solid(cell_of(p))
 

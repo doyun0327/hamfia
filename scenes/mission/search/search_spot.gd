@@ -29,6 +29,14 @@ static func from_dict(d: Dictionary, p: HouseProp) -> SearchSpot:
 	return s
 
 
+func localized_name() -> String:
+	return I18n.t("spot.%s.name" % id, null, display_name)
+
+
+func localized_hint() -> String:
+	return I18n.t("spot.%s.hint" % id, null, hint)
+
+
 ## 가구 그림 가운데 (물건이 튀어나오는 출발점)
 func center() -> Vector2:
 	return prop.rect.get_center() if prop else front

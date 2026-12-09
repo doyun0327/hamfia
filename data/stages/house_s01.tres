@@ -5,32 +5,34 @@
 [resource]
 script = ExtResource("1")
 id = "house_s01"
-display_name = "첫 잠입"
+display_name = "집사의 침실"
 place_name = "인간의 집"
+map = "human_house"
+chapter = 2
 order = 11
-description = "혼자서도 들 수 있는 가벼운 물건부터! 양말을 훔쳐 오자"
+description = "인간의 집 첫 작전! 작은 가방은 세 마리가 들어야 해요. 침실 곳곳을 뒤져 봐요"
 unlock_after = "room_s10"
-first_clear_reward = 270
-time_limit = 150.0
+first_clear_reward = 150
+time_limit = 160.0
 time_events = {
 10: "현관문 밖에서 발소리가 들려요…",
 30: "집사가 집 근처에 도착했어요!",
 60: "남은 시간 1분!"
 }
 required = {
-"sock": 1
+"small_bag": 1
 }
-bonus_value = 300
+bonus_value = 560
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{
+"item": "small_bag",
+"pos": Vector2(441, 452),
+"show": Vector2(441, 406)
+}, {
 "item": "sock",
 "pos": Vector2(240, 302),
 "show": Vector2(228, 252)
-}, {
-"item": "shower_puff",
-"pos": Vector2(441, 452),
-"show": Vector2(441, 406)
 }]
 spots = [{
 "prop": "e_shoecab",
@@ -131,24 +133,25 @@ spots = [{
 }]
 hidden = [{
 "item": "ring",
-"spots": ["bed_dresser", "bed_ns_l", "bed_ns_r", "bath_vanity", "st_desk"]
+"spots": ["bed_dresser", "bed_ns_l", "bed_ns_r"]
+}, {
+"item": "wallet",
+"spots": ["bed_wardrobe", "e_shoecab"]
 }, {
 "item": "shower_puff",
-"spots": ["bath_vanity", "bed_laundry", "k_counter"]
-}, {
-"item": "sock",
-"spots": ["bed_laundry", "e_shoecab"]
+"spots": ["bed_laundry"]
 }]
 notes = [{
-"name": "복도 액자 쪽지",
-"pos": Vector2(774, 650),
-"mark": Vector2(774, 606),
-"about": "ring"
-}, {
 "name": "복도 콘솔 쪽지",
 "pos": Vector2(360, 684),
 "mark": Vector2(372, 616),
-"about": "sock"
+"about": "ring"
+}, {
+"name": "복도 액자 쪽지",
+"pos": Vector2(774, 650),
+"mark": Vector2(774, 606),
+"about": "wallet"
 }]
-open_rooms = ["entrance", "hall", "bedroom"]
 cat_patrol = [Vector2(300, 420), Vector2(240, 690), Vector2(900, 690)]
+cat_speed = 1.0
+open_rooms = ["entrance", "hall", "bedroom"]

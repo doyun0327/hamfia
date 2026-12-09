@@ -57,6 +57,8 @@ var _req_icons: Array[TextureRect] = []
 var _req_labels: Array[Label] = []
 var _bonus_icons: Array[TextureRect] = []
 var _sil_cache := {}
+var _must_label: Label
+var _bonus_label: Label
 const SIL_COLOR := Color(0.14, 0.09, 0.08, 0.92)
 const ICON_SLOT := Vector2(24, 24)
 
@@ -96,7 +98,8 @@ func bind(m: Mission) -> void:
 	_m.teams_changed.connect(_rebuild_teams)
 	_m.ended.connect(_show_result)
 	_m.note_read.connect(_show_note)
-	_stage.text = "%s | %s" % [m.stage.place_name, m.stage.display_name]
+	_stage.text = "%s | %s" % [m.stage.localized_place(), m.stage.localized_name()]
+	I18n.language_changed.connect(func(_l: String) -> void: _on_lang())
 	_rebuild_objective_icons()
 	_refresh()
 
@@ -204,12 +207,14 @@ func _build_objectives() -> void:
 	root.add_theme_constant_override("separation", 4)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_obj_panel.add_child(root)
-	root.add_child(_label("필수", 10, GOLD))
+	_must_label = _label(I18n.t("hud.must"), 10, GOLD)
+	root.add_child(_must_label)
 	_req_box = VBoxContainer.new()
 	_req_box.add_theme_constant_override("separation", 2)
 	_req_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_req_box)
-	root.add_child(_label("추가", 10, DIM))
+	_bonus_label = _label(I18n.t("hud.bonus"), 10, DIM)
+	root.add_child(_bonus_label)
 	_bonus_flow = HFlowContainer.new()
 	_bonus_flow.add_theme_constant_override("h_separation", 3)
 	_bonus_flow.add_theme_constant_override("v_separation", 3)
@@ -287,15 +292,16 @@ func _show_note(title: String, text: String) -> void:
 
 func _build_buttons() -> void:
 	var row := HBoxContainer.new()
-	row.position = Vector2(W - 464, H - 44)
+	row.position = Vector2(W - 556, H - 44)
 	row.add_theme_constant_override("separation", 4)
 	add_child(row)
-	_buttons["act"] = _button("행동 E", func() -> void: _m.action(), 88, 36)
-	_buttons["assign"] = _button("배정 Q", func() -> void: open_assign(_m.nearby_loot()), 88, 36)
-	_buttons["call"] = _button("호출 R", func() -> void: _m.recall(), 88, 36)
-	_buttons["escape"] = _button("탈출 F", func() -> void: _m.try_escape(), 88, 36)
-	_buttons["treat"] = _button("간식 T", func() -> void: _m.use_treat(), 88, 36)
-	for k: String in ["act", "assign", "call", "escape", "treat"]:
+	_buttons["act"] = _button(I18n.t("hud.btn.action"), func() -> void: _m.action(), 88, 36)
+	_buttons["assign"] = _button(I18n.t("hud.btn.assign"), func() -> void: open_assign(_m.nearby_loot()), 88, 36)
+	_buttons["call"] = _button(I18n.t("hud.btn.call"), func() -> void: _m.recall(), 88, 36)
+	_buttons["escape"] = _button(I18n.t("hud.btn.escape"), func() -> void: _m.try_escape(), 88, 36)
+	_buttons["treat"] = _button(I18n.t("hud.btn.treat0"), func() -> void: _m.use_treat(), 88, 36)
+	_buttons["energy"] = _button(I18n.t("hud.btn.energy0"), func() -> void: _m.use_energy_bar(), 88, 36)
+	for k: String in ["act", "assign", "call", "escape", "treat", "energy"]:
 		row.add_child(_buttons[k])
 
 
@@ -332,9 +338,9 @@ func _build_assign() -> void:
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	btns.add_theme_constant_override("separation", 8)
-	_assign_labels["ok"] = _button("배정 Enter", _assign_confirm, 110, 32)
+	_assign_labels["ok"] = _button(I18n.t("hud.btn.assign_enter"), _assign_confirm, 110, 32)
 	btns.add_child(_assign_labels["ok"])
-	btns.add_child(_button("닫기 Esc", close_assign, 90, 32))
+	btns.add_child(_button(I18n.t("ui.close"), close_assign, 90, 32))
 	v.add_child(btns)
 
 
@@ -348,10 +354,10 @@ func open_assign(l: Loot) -> void:
 	if _m == null or not _m.running:
 		return
 	if l == null:
-		_m.toast("물건 앞에서 배정할 수 있어요")
+		_m.toast(I18n.t("mission.near_item"))
 		return
 	if _m.direct_team():
-		_m.toast("직접 운반 중엔 배정할 수 없어요")
+		_m.toast(I18n.t("mission.no_assign_direct"))
 		return
 	_assign_loot = l
 	var avail := _m.squad.free_followers().size()
@@ -394,12 +400,12 @@ func _assign_confirm() -> void:
 func _refresh_assign() -> void:
 	var it := _assign_loot.item
 	var avail := _m.squad.free_followers().size()
-	_assign_labels["title"].text = "%s 운반팀 배정" % it.display_name
-	_assign_labels["info"].text = "%d해씨 | 필요 %s | 따라오는 동료 %d마리 (대장 제외)" % [it.value, it.carriers_text(), avail]
-	_assign_labels["n"].text = "%d마리" % _assign_n
+	_assign_labels["title"].text = I18n.t("mission.assign_title", [it.localized_name()])
+	_assign_labels["info"].text = I18n.t("hud.assign_info", [it.value, it.carriers_text(), avail])
+	_assign_labels["n"].text = I18n.t("hud.carriers_n", [_assign_n])
 	var err := _m.assign_error(_assign_loot, _assign_n)
 	var eta := _m.eta_for(_assign_loot, _assign_n)
-	_assign_labels["eta"].text = "속도 %d | 예상 도착 약 %d초" % [int(it.speed_for(_assign_n) * _m.carry_mult), int(ceil(eta))] if eta < INF else "출입구까지 길이 없어요"
+	_assign_labels["eta"].text = I18n.t("hud.speed_eta", [int(it.speed_for(_assign_n) * _m.carry_mult), int(ceil(eta))]) if eta < INF else I18n.t("hud.no_path_eta")
 	_assign_labels["err"].text = err
 	_assign_labels["ok"].disabled = err != ""
 
@@ -466,15 +472,25 @@ func _update_timer() -> void:
 func _refresh() -> void:
 	if _m == null:
 		return
-	var v := _m.total_value()
-	_value.text = "획득 %s해씨 | 목표 %s" % [_comma(v), _comma(_m.stage.bonus_value)]
-	_value.add_theme_color_override("font_color", GOOD if v >= _m.stage.bonus_value else TXT)
-	_refresh_objective_icons()
+	if _m.seed_run:
+		# 해씨 줍기: 모은 해씨 | 대장 볼주머니 (목표 칸은 숨긴다)
+		var sr := _m.seed_run
+		var bag := sr.pouch_of(_m.squad.leader) if _m.squad.leader else 0
+		_value.text = I18n.t("seedrun.hud", [_comma(sr.banked), bag, SeedRun.POUCH_CAP])
+		_value.add_theme_color_override("font_color", BAD if bag >= SeedRun.POUCH_CAP else (GOOD if sr.banked > 0 else TXT))
+		_obj_panel.visible = false
+	else:
+		var v := _m.total_value()
+		_value.text = I18n.t("hud.value_goal", [_comma(v), _comma(_m.stage.bonus_value)])
+		_value.add_theme_color_override("font_color", GOOD if v >= _m.stage.bonus_value else TXT)
+		_refresh_objective_icons()
 	var sq := _m.squad
 	var carrying := 0
 	for t2 in _m.teams:
 		carrying += t2.members.size()
-	_crew.text = "무리 %d | 운반 %d | 대기 %d" % [sq.in_state(Hamster.State.FREE).size(), carrying, sq.in_state(Hamster.State.WAITING_EXIT).size() + sq.in_state(Hamster.State.RETURNING).size()]
+	_crew.text = I18n.t("hud.crew_line", [sq.in_state(Hamster.State.FREE).size(), carrying, sq.in_state(Hamster.State.WAITING_EXIT).size() + sq.in_state(Hamster.State.RETURNING).size()])
+	if _m.bubbles > 0:
+		_crew.text += I18n.t("hud.bubbles", [_m.bubbles])
 	_refresh_prompt()
 	_refresh_buttons()
 	_refresh_team_rows()
@@ -520,15 +536,15 @@ func _rebuild_objective_icons() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var slot: Dictionary = _icon_wrap(_silhouette(it.icon) if it.icon else null, "%s  %d해씨" % [it.display_name, it.value])
+		var slot: Dictionary = _icon_wrap(_silhouette(it.icon) if it.icon else null, I18n.t("hud.item_seed", [it.localized_name(), it.value]))
 		row.add_child(slot["wrap"])
-		var name := _label(it.display_name, 11, TXT)
+		var name := _label(it.localized_name(), 11, TXT)
 		row.add_child(name)
 		_req_box.add_child(row)
 		_req_icons.append(slot["icon"])
 		_req_labels.append(name)
 	for it in _bonus_plan:
-		var slot: Dictionary = _icon_wrap(_silhouette(it.icon) if it.icon else null, "%s  %d해씨" % [it.display_name, it.value])
+		var slot: Dictionary = _icon_wrap(_silhouette(it.icon) if it.icon else null, I18n.t("hud.item_seed", [it.localized_name(), it.value]))
 		_bonus_flow.add_child(slot["wrap"])
 		_bonus_icons.append(slot["icon"])
 
@@ -597,33 +613,33 @@ func _refresh_prompt() -> void:
 		var sp: SearchSpot = _m.search["spot"]
 		var k := _m.search_progress()
 		var n := int(round(k * 12.0))
-		text = "%s 여는 중… (%d마리)\n[%s%s] %d%%" % [sp.display_name, sp.crew, "■".repeat(n), "□".repeat(12 - n), int(k * 100.0)]
+		text = I18n.t("hud.search_bar", [sp.localized_name(), sp.crew, "■".repeat(n), "□".repeat(12 - n), int(k * 100.0)])
 	elif d:
 		var extra := _m.bundle_candidate()
-		var bag := " + 보따리 %s" % _m.bundle.item.display_name if _m.bundle else ""
-		var e_text := "E %s 보따리에 담기" % extra.item.display_name if extra else "E 내려놓기"
-		text = "%s%s 직접 운반 중 | %d마리 | 속도 %d\n방향키로 출입구(현관 매트)까지 | %s" % [d.loot.item.display_name, bag, d.carrier_count(), int(d.speed()), e_text]
+		var bag := I18n.t("hud.bundle_plus", [_m.bundle.item.localized_name()]) if _m.bundle else ""
+		var e_text := I18n.t("hud.stash_named", [extra.item.localized_name()]) if extra else I18n.t("hud.drop_e")
+		text = I18n.t("hud.carry_status", [d.loot.item.localized_name() + bag, d.carrier_count(), int(d.speed()), e_text])
 	else:
 		var l := _m.nearby_loot()
 		if l:
 			var it := l.item
 			var crew := _m.direct_power()
-			var line2 := "E 직접 운반 (%d마리)" % crew if crew >= it.min_carriers else "직접 운반 인원 부족 (%d/%d)" % [crew, it.min_carriers]
-			var label := it.display_name if l.where == "" else "%s (%s)" % [it.display_name, l.where]
-			text = "%s | %d해씨 | %s | 속도 %d~%d\n%s | Q 운반팀 배정" % [label, it.value, it.carriers_text(), int(it.base_speed), int(it.max_speed), line2]
+			var line2 := I18n.t("hud.btn.carry_n", [crew]) if crew >= it.min_carriers else I18n.t("hud.direct_short", [crew, it.min_carriers])
+			var label := it.localized_name() if l.where == "" else I18n.t("hud.where_fmt", [it.localized_name(), l.where])
+			text = I18n.t("hud.auto_line", [label, it.value, it.carriers_text(), int(it.base_speed), int(it.max_speed), line2])
 		elif _m.nearby_spot():
 			var sp := _m.nearby_spot()
 			var have := _m.direct_crew().size()
-			text = "%s | E 열어 보기\n%d마리 필요 | %.1f초 (지금 %d마리)" % [sp.display_name, sp.crew, _m.search_time(sp), have]
+			text = I18n.t("hud.open_spot", [sp.localized_name(), sp.crew, "%.1f" % _m.search_time(sp), have])
 			if have < sp.crew:
-				text += " | 힘이 부족해요"
+				text += I18n.t("mission.power_short")
 		elif _m.nearby_note():
-			text = "%s | E 읽기" % _m.nearby_note().display_name
+			text = I18n.t("hud.note_line", [_m.nearby_note().localized_name()])
 		elif _m.leader_in_exit():
 			var waiting := _m.squad.in_state(Hamster.State.WAITING_EXIT).size()
-			text = "출입구 안전구역 | F 탈출" + ("" if _m.required_met() else "  (필수 목표 미달성: 탈출하면 실패)")
+			text = I18n.t("hud.exit_safe") + ("" if _m.required_met() else I18n.t("hud.exit_fail_hint"))
 			if waiting > 0:
-				text += "\n대기 중인 동료 %d마리" % waiting
+				text += I18n.t("hud.waiting_followers", [waiting])
 	_prompt.text = text
 	_prompt_panel.visible = text != "" and not _assign.visible and (_result == null or not _result.visible)
 
@@ -633,12 +649,15 @@ func _refresh_buttons() -> void:
 	var free := _m.squad.leader and _m.squad.leader.state == Hamster.State.FREE
 	var can_act := _m.direct_team() != null or _m.nearby_loot() != null or _m.nearby_spot() != null or _m.nearby_note() != null
 	_buttons["act"].disabled = not running or not can_act
-	_buttons["act"].text = "내려놓기 E" if _m.direct_team() else "행동 E"
+	_buttons["act"].text = I18n.t("hud.btn.drop") if _m.direct_team() else I18n.t("hud.btn.action")
 	_buttons["assign"].disabled = not running or not free or _m.nearby_loot() == null
 	_buttons["call"].disabled = not running or (_m.squad.in_state(Hamster.State.WAITING_EXIT).is_empty() and _m.squad.in_state(Hamster.State.HIDING).is_empty())
 	_buttons["escape"].disabled = not running or not _m.leader_in_exit() or _m.direct_team() != null
-	_buttons["treat"].text = "간식 T (%d)" % _m.treats
+	_buttons["treat"].text = I18n.t("hud.btn.treat", [_m.treats])
 	_buttons["treat"].disabled = not running or _m.treats <= 0 or _m.cat == null
+	# 효과 중엔 남은 시간, 아니면 개수
+	_buttons["energy"].text = I18n.t("hud.btn.energy_cd", [ceili(_m.energy_t)]) if _m.energy_t > 0.0 else I18n.t("hud.btn.energy", [_m.energy_bars])
+	_buttons["energy"].disabled = not running or _m.energy_bars <= 0
 
 
 func _rebuild_teams() -> void:
@@ -655,7 +674,7 @@ func _rebuild_teams() -> void:
 		l.name = "Info"
 		h.add_child(l)
 		if not t.is_direct():
-			var b := _button("취소", func() -> void: _m.cancel_team(t), 44, 24)
+			var b := _button(I18n.t("hud.btn.cancel"), func() -> void: _m.cancel_team(t), 44, 24)
 			b.add_theme_font_size_override("font_size", 10)
 			h.add_child(b)
 		row.set_meta("team", t)
@@ -670,8 +689,8 @@ func _refresh_team_rows() -> void:
 		var t: CarryTeam = row.get_meta("team")
 		var info: Label = row.find_child("Info", true, false)
 		if info:
-			var kind := "직접" if t.is_direct() else "자동"
-			info.text = "%s %s | %d마리\n%s" % [kind, t.loot.item.display_name, t.carrier_count(), t.status_text()]
+			var kind := I18n.t("hud.direct") if t.is_direct() else I18n.t("hud.auto")
+			info.text = I18n.t("hud.team_row", [kind, t.loot.item.localized_name(), I18n.t("hud.carriers_n", [t.carrier_count()]), t.status_text()])
 
 
 # --- 안내 문구 -------------------------------------------------------------------
@@ -723,7 +742,10 @@ func _show_result(r: MissionResult) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
-	var title := _label("작전 성공!" if r.success else "작전 실패…", 22, GOOD if r.success else BAD)
+	if _m.seed_run:
+		_seed_run_result(p, v)
+		return
+	var title := _label(I18n.t("result.success") if r.success else I18n.t("result.fail"), 22, GOOD if r.success else BAD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 	var stars := _label("★".repeat(r.stars) + "☆".repeat(3 - r.stars), 26, GOLD)
@@ -740,8 +762,8 @@ func _show_result(r: MissionResult) -> void:
 	checks.add_theme_constant_override("separation", 14)
 	for c: Array in [
 		[r.required_met, _m.required_text(), BAD],
-		[r.bonus_met, "%s해씨" % _comma(_m.stage.bonus_value), DIM],
-		[r.safe_escape, "전원 탈출", DIM],
+		[r.bonus_met, I18n.t("result.seeds_goal", [_comma(_m.stage.bonus_value)]), DIM],
+		[r.safe_escape, I18n.t("result.safe_escape"), DIM],
 	]:
 		checks.add_child(_label("%s %s" % ["✔" if c[0] else "✘", c[1]], 11, GOOD if c[0] else c[2]))
 	v.add_child(checks)
@@ -750,43 +772,73 @@ func _show_result(r: MissionResult) -> void:
 	row.add_theme_constant_override("separation", 8)
 	if _m.campaign and not _m.report.is_empty():
 		# 해바라기씨 정산 한 줄 (본부 영입·상점에 쓴다). 최초 클리어 보상은 받은 판에만
-		var money := _label("+%s해씨  (보유 %s)" % [_comma(int(_m.report["total"])), _comma(Profile.seeds)], 14, GOLD)
+		var money := _label(I18n.t("result.total_fmt", [_comma(int(_m.report["total"])), _comma(Profile.seeds)]), 14, GOLD)
 		money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(money)
 		for line: Array in _m.report["lines"]:
-			if line[0] != "판매 수익":
-				var extra := _label("%s +%s" % [line[0], _comma(int(line[1]))], 11, GOOD)
+			if line[0] != I18n.t("settle.sale"):
+				var extra := _label(I18n.t("result.extra_line", [line[0], _comma(int(line[1]))]), 11, GOOD)
 				extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 				v.add_child(extra)
 		var ri := int(_m.report.get("rank_up", -1))
 		if ri >= 0:
-			var rk: Array = Settlement.RANKS[ri]
-			var up := _label("도적단 승급! %s등급 「%s」 — 본부가 %s(으)로 바뀌어요" % [rk[0], rk[1], rk[2]], 12, GOLD)
+			var rk: Array = Settlement.rank_entry(ri)   # [등급, 명칭, 본부 모습] (I18n)
+			var up := _label(I18n.t("result.rank_up", [rk[0], rk[1], rk[2]]), 12, GOLD)
 			up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(up)
 		var fresh: Array = _m.report.get("codex_new", [])
 		if not fresh.is_empty():
 			var names: PackedStringArray = []
 			for id: String in fresh:
-				names.append(_m.item(id).display_name)
-			var cx := _label("도감에 새로 등록: %s" % ", ".join(names), 11, DIM)
+				names.append(_m.item(id).localized_name())
+			var cx := _label(I18n.t("result.codex_new", [", ".join(names)]), 11, DIM)
 			cx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			v.add_child(cx)
 		var nx := _m.next_stage() if r.success else null
 		if nx:
 			var short := Profile.crew_size() < Profile.needed_crew(nx)
-			var label := "다음: %s N" % nx.display_name if not short else "영입 필요 (%d마리)" % Profile.needed_crew(nx)
+			var label := I18n.t("ui.next_fmt", [nx.localized_name()]) if not short else I18n.t("result.need_crew", [Profile.needed_crew(nx)])
 			var nb := _button(label, func() -> void: _m.to_next(), 150, 32)
 			row.add_child(nb)
-		row.add_child(_button("본부로 Enter", func() -> void: _m.to_hq(), 120, 32))
-		row.add_child(_button("다시 하기 R", func() -> void: _m.restart(), 120, 32))
+		row.add_child(_button(I18n.t("ui.hq"), func() -> void: _m.to_hq(), 120, 32))
+		row.add_child(_button(I18n.t("ui.retry_r"), func() -> void: _m.restart(), 120, 32))
 	else:
-		var earned := _label("판매 수익 %s해씨" % _comma(r.total_value), 14, GOLD)
+		var earned := _label(I18n.t("result.sale_line", [_comma(r.total_value)]), 14, GOLD)
 		earned.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(earned)
-		row.add_child(_button("다시 하기 Enter", func() -> void: _m.restart(), 160, 36))
+		row.add_child(_button(I18n.t("ui.retry"), func() -> void: _m.restart(), 160, 36))
 	v.add_child(row)
 	# 줄 수에 맞춰 크기를 다시 잡고 화면 가운데로
+	p.size = Vector2(p.size.x, 0)
+	p.reset_size()
+	p.position = Vector2((W - p.size.x) * 0.5, maxf(4.0, (H - p.size.y) * 0.5))
+
+
+## 해씨 줍기 결과: 모은 해씨 → 받은 해씨 (또는 연습), 놓고 온 볼주머니
+func _seed_run_result(p: PanelContainer, v: VBoxContainer) -> void:
+	var rep: Dictionary = _m.report
+	var banked := int(rep.get("banked", _m.seed_run.banked))
+	var center := func(l: Label) -> Label:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+		return l
+	center.call(_label(I18n.t("seedrun.result_title"), 22, GOLD))
+	center.call(_label(I18n.t("seedrun.result_banked", [_comma(banked)]), 14, TXT))
+	if bool(rep.get("practice", false)):
+		center.call(_label(I18n.t("seedrun.result_practice"), 11, DIM))
+	elif _m.campaign:
+		center.call(_label(I18n.t("seedrun.result_paid", [_comma(int(rep.get("total", 0))), _comma(Profile.seeds)]), 14, GOLD))
+		if bool(rep.get("capped", false)):
+			center.call(_label(I18n.t("seedrun.result_capped", [_comma(Profile.SEED_RUN_CAP)]), 11, DIM))
+	var left := int(rep.get("carried_lost", 0))
+	if left > 0:
+		center.call(_label(I18n.t("seedrun.result_left", [left]), 11, DIM))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.add_child(_button(I18n.t("ui.hq"), func() -> void: _m.to_hq(), 120, 32))
+	row.add_child(_button(I18n.t("ui.retry_r"), func() -> void: _m.restart(), 120, 32))
+	v.add_child(row)
 	p.size = Vector2(p.size.x, 0)
 	p.reset_size()
 	p.position = Vector2((W - p.size.x) * 0.5, maxf(4.0, (H - p.size.y) * 0.5))
@@ -799,3 +851,15 @@ static func _comma(n: int) -> String:
 		out = "," + s.substr(s.length() - 3) + out
 		s = s.substr(0, s.length() - 3)
 	return ("-" if n < 0 else "") + s + out
+
+
+func _on_lang() -> void:
+	if _m == null:
+		return
+	_stage.text = "%s | %s" % [_m.stage.localized_place(), _m.stage.localized_name()]
+	if _must_label:
+		_must_label.text = I18n.t("hud.must")
+	if _bonus_label:
+		_bonus_label.text = I18n.t("hud.bonus")
+	_rebuild_objective_icons()
+	_refresh()

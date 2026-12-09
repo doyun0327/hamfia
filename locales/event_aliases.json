@@ -1,0 +1,6 @@
+{
+  "남은 시간 1분!": "event.time_60",
+  "자취생이 편의점에서 나왔어요!": "event.time_30_owner",
+  "집사가 집 근처에 도착했어요!": "event.time_30_house",
+  "현관문 밖에서 발소리가 들려요…": "event.time_10_door"
+}

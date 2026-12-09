@@ -54,7 +54,7 @@ func _build_hud() -> void:
 	_status = Label.new()
 	_status.add_theme_font_size_override("font_size", 11)
 	_status.add_theme_color_override("font_color", Color("fbf3e6"))
-	_status.text = "친구와 출동 중 | Esc 나가기"
+	_status.text = I18n.t("mp.hud")
 	panel.add_child(_status)
 
 
@@ -64,7 +64,7 @@ func _spawn_player(info: Dictionary) -> void:
 		return
 	var p: Node2D = PLAYER_SCENE.instantiate()
 	var local := id == NetSession.player_id
-	p.call("setup", id, str(info.get("nick", "햄찌")), str(info.get("look", "golden")), local, Vector2(float(info.get("x", 160)), float(info.get("y", 1040))))
+	p.call("setup", id, str(info.get("nick", I18n.t("lobby.nick_default"))), str(info.get("look", "golden")), local, Vector2(float(info.get("x", 160)), float(info.get("y", 1040))))
 	p.set("speed", 88.0)
 	world.add_child(p)
 	_players[id] = p
@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	_local.call("drive_local", v, delta)
 	NetSession.send_input(v)
 	camera.global_position = _local.global_position + Vector2(0, -8)
-	_status.text = "방 %s | 나: %s | 인원 %d | Esc 나가기" % [NetSession.room_code, str(_local.get("nick")), _players.size()]
+	_status.text = I18n.t("mp.room_line", [NetSession.room_code, str(_local.get("nick")), _players.size()])
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -102,11 +102,11 @@ func _on_peer_left(id: String, nick: String) -> void:
 	if _players.has(id):
 		_players[id].queue_free()
 		_players.erase(id)
-	_status.text = "%s 님이 나갔어요" % nick
+	_status.text = I18n.t("mp.left", [nick])
 
 
 func _on_disconnected() -> void:
-	_status.text = "서버 연결이 끊겼어요"
+	_status.text = I18n.t("mp.lost")
 	await get_tree().create_timer(1.2).timeout
 	_leave()
 

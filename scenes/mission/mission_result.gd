@@ -61,9 +61,9 @@ static func required_done(stage: StageData, p_claimed: Array[ItemData]) -> bool:
 
 func reason_text() -> String:
 	if captured_count == participants and participants > 0:
-		return "고양이가 모두를 붙잡았어요"
+		return I18n.t("mission.all_caught")
 	if success:
-		return "탈출 성공" if escaped else "시간 종료 (필수 목표는 달성)"
+		return I18n.t("fail.escape_ok") if escaped else I18n.t("fail.timeout_ok")
 	if escaped:
-		return "필수 목표 없이 탈출했어요"
-	return "제한시간 안에 필수 목표를 반출하지 못했어요"
+		return I18n.t("fail.escape_no_goal")
+	return I18n.t("fail.timeout")

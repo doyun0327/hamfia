@@ -30,7 +30,7 @@ func _run_case(size: int) -> Array[String]:
 	var m: Mission = MISSION.instantiate()
 	m.sprite_size = size
 	m.cat_enabled = false
-	m.stage = load("res://data/stages/house_s03.tres")   # 집 전체가 열린 작전에서 동선 검사
+	m.stage = load("res://tests/fixtures/house_s03.tres")   # 집 전체가 열린 작전에서 동선 검사
 	add_child(m)
 	await get_tree().physics_frame
 	m.start_autopilot(m.demo_path())

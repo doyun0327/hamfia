@@ -18,7 +18,7 @@ var url := DEFAULT_URL
 var player_id := ""
 var room_code := ""
 var room_link := ""
-var nick := "햄찌"
+var nick := "Hammy"
 var _ws := WebSocketPeer.new()
 var _active := false
 var _was_open := false
@@ -42,7 +42,7 @@ func connect_to_server(server_url := "") -> Error:
 	close()
 	var err := _ws.connect_to_url(url)
 	if err != OK:
-		error_msg.emit("서버에 연결할 수 없어요 (%s)" % error_string(err))
+		error_msg.emit(I18n.t("lobby.server_fail", [error_string(err)]))
 		return err
 	_active = true
 	_was_open = false
@@ -65,14 +65,14 @@ func close() -> void:
 func create_room(player_nick: String) -> void:
 	nick = player_nick.strip_edges()
 	if nick == "":
-		nick = "햄찌"
+		nick = I18n.t("lobby.nick_default")
 	_send({"t": "create", "nick": nick})
 
 
 func join_room(code: String, player_nick: String) -> void:
 	nick = player_nick.strip_edges()
 	if nick == "":
-		nick = "햄찌"
+		nick = I18n.t("lobby.nick_default")
 	_send({"t": "join", "code": code.strip_edges().to_upper(), "nick": nick})
 
 
@@ -149,7 +149,7 @@ func _handle(raw: String) -> void:
 		"peer_left":
 			peer_left.emit(str(msg.get("id", "")), str(msg.get("nick", "")))
 		"error":
-			error_msg.emit(str(msg.get("msg", "오류")))
+			error_msg.emit(str(msg.get("msg", I18n.t("err.generic"))))
 		"left":
 			room_code = ""
 			room_link = ""

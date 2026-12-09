@@ -18,6 +18,11 @@ const HAMSTER_SCENE := preload("res://scenes/mission/hamster/Hamster.tscn")
 const CAT_SCRIPT := preload("res://scenes/mission/cat/cat.gd")
 const ITEM_DIR := "res://data/items/"
 const TREAT_TIME := 6.0
+## 해씨 에너지바: 운반 속도 배수와 지속 시간 (작전 중 G)
+const ENERGY_MULT := 1.5
+const ENERGY_TIME := 8.0
+## 뽁뽁이 갑옷: 막았을 때 고양이가 놀라 멈추는 시간
+const STARTLE_TIME := 3.0
 const PICK_RANGE := 18.0   # 물건 가장자리에서 이 거리 안이면 집을 수 있다
 
 @export var tuning: TuningData = preload("res://data/tuning.tres")
@@ -45,6 +50,10 @@ var has_bundle := false      # 도둑 보따리: 직접 운반 중 작은 물건
 ## 보따리에 담긴 물건 (직접 운반이 반출되면 함께 반출, 끊기면 그 자리에 떨어짐)
 var bundle: Loot = null
 var treats := 0              # 고양이 간식 개수
+var energy_bars := 0         # 해씨 에너지바 개수
+var energy_t := 0.0          # 에너지바 남은 시간 (0 이면 효과 없음)
+var bubbles := 0             # 뽁뽁이 갑옷 개수 (고양이가 덮치면 자동으로 하나 쓴다)
+var seed_run: SeedRun = null  # 오늘의 해씨 줍기 판이면 바닥 해씨·볼주머니 (D65)
 ## 정산 보고서 (캠페인에서 작전이 끝나면)
 var report: Dictionary = {}
 
@@ -55,6 +64,18 @@ func setup_campaign(p_stage: StageData) -> void:
 	stage = p_stage
 	follower_looks = Profile.recruits.duplicate()
 	follower_count = follower_looks.size()
+	# 해씨 줍기 판: 대장 + 동료 최대 3 (D65)
+	if stage.seed_run:
+		follower_looks = follower_looks.slice(0, Profile.SEED_RUN_CREW - 1)
+		follower_count = follower_looks.size()
+	# 시험 플레이(모든 작전 열기): 필요한 인원보다 적으면 이번 작전에만 임시 동료를 채운다
+	elif Profile.unlock_all:
+		for look: String in Profile.RECRUITS:
+			if follower_count + 1 >= Profile.needed_crew(stage):
+				break
+			if not follower_looks.has(look):
+				follower_looks.append(look)
+				follower_count += 1
 	speed_mult = Profile.speed_mult()
 	carry_mult = Profile.carry_mult()
 	search_mult = Profile.search_mult()
@@ -62,6 +83,8 @@ func setup_campaign(p_stage: StageData) -> void:
 	has_flashlight = Profile.has_gear("flashlight")
 	has_bundle = Profile.has_gear("bundle")
 	treats = Profile.item_count("treat")
+	energy_bars = Profile.item_count("energy_bar")
+	bubbles = Profile.item_count("bubble_wrap")
 
 
 func search_time(sp: SearchSpot) -> float:
@@ -126,12 +149,19 @@ func _ready() -> void:
 	_spawn_squad()
 	_setup_camera()
 	_spawn_cat()
+	if stage.seed_run:
+		var rs := loot_seed if loot_seed >= 0 else hash(Profile.today())
+		seed_run = SeedRun.new().setup(self, rs)
+		map.add_child(seed_run)   # 바닥 그림 위, 가구(World) 아래에 그려지도록
 	time_left = stage.time_limit
 	running = true
 	hud.bind(self)
 	if stage.tutorial:
 		world.add_child(Tutorial.new().setup(self))
-	toast("작전 시작! 필수 목표: %s" % required_text())
+	if seed_run:
+		toast(I18n.t("seedrun.start", [SeedRun.POUCH_CAP]) if Profile.seed_run_open_today() or not campaign else I18n.t("seedrun.start_practice"))
+	else:
+		toast(I18n.t("mission.start", [required_text()]))
 	if DebugCapture.has_arg("autopilot"):
 		start_autopilot(demo_path())
 	elif DebugCapture.has_arg("demo"):
@@ -178,7 +208,7 @@ func _spawn_loot() -> void:
 		if not map.is_open(d["pos"]):
 			continue   # 닫힌 방의 물건은 이번 작전에 없다
 		var show_pos: Vector2 = d.get("show", d["pos"])
-		_add_loot(item(d["item"]), d["pos"], show_pos, "가구 위" if show_pos.distance_to(d["pos"]) > 1.0 else "")
+		_add_loot(item(d["item"]), d["pos"], show_pos, I18n.t("mission.on_furniture") if show_pos.distance_to(d["pos"]) > 1.0 else "")
 	_hide_loot()
 	_spawn_notes()
 	if has_flashlight:
@@ -232,24 +262,9 @@ func _spawn_notes() -> void:
 		var n := Note.new().setup(d)
 		var sp := spot_with(n.about)
 		var it := item(n.about)
-		n.text = "아 맞다, %s %s" % [it.display_name + _topic(it.display_name), sp.hint if sp else "어디 뒀더라…"]
+		n.text = I18n.t("mission.note_body", [it.localized_name(), sp.localized_hint() if sp else I18n.t("note.somewhere")])
 		world.add_child(n)
 		notes.append(n)
-
-
-## 받침 있으면 "은", 없으면 "는"
-static func _topic(word: String) -> String:
-	var c := word.unicode_at(word.length() - 1)
-	if c < 0xAC00 or c > 0xD7A3:
-		return "는"
-	return "은" if (c - 0xAC00) % 28 != 0 else "는"
-
-
-static func _object(word: String) -> String:
-	var c := word.unicode_at(word.length() - 1)
-	if c < 0xAC00 or c > 0xD7A3:
-		return "를"
-	return "을" if (c - 0xAC00) % 28 != 0 else "를"
 
 
 ## 손전등: 가장 값진 물건이 숨은 곳 하나를 반짝이게 한다
@@ -340,6 +355,10 @@ func _physics_process(delta: float) -> void:
 		t.update(delta, v if t.is_direct() else Vector2.ZERO)
 	_update_search(delta)
 	_tick_cat(delta)
+	if energy_t > 0.0:
+		energy_t = maxf(0.0, energy_t - delta)
+		if energy_t <= 0.0:
+			toast(I18n.t("mission.energy_gone"))
 	squad.auto_join_enabled = direct_team() == null
 	if input_locked:
 		leader_input.override_active = true
@@ -359,7 +378,7 @@ func _tick_timer(delta: float) -> void:
 	for sec: int in stage.time_events:
 		if time_left <= sec and not _fired.has(sec):
 			_fired[sec] = true
-			toast(stage.time_events[sec])
+			toast(stage.localized_event(str(stage.time_events[sec])))
 	if time_left <= 0.0:
 		finish(false)
 
@@ -446,7 +465,7 @@ func required_met() -> bool:
 func required_text() -> String:
 	var parts: PackedStringArray = []
 	for id: String in stage.required:
-		parts.append("%s %d개" % [item(id).display_name, int(stage.required[id])])
+		parts.append(I18n.t("mission.required_count", [item(id).localized_name(), int(stage.required[id])]))
 	return ", ".join(parts)
 
 
@@ -515,7 +534,7 @@ func action() -> void:
 			stash_in_bundle(extra)
 			return
 		d.cancel()
-		toast("%s을(를) 내려놓았어요" % d.loot.item.display_name)
+		toast(I18n.t("mission.drop", [d.loot.item.localized_name()]))
 		return
 	var l := nearby_loot()
 	if l:
@@ -530,7 +549,7 @@ func action() -> void:
 		read_note(n)
 		return
 	if leader_in_exit():
-		toast("탈출하려면 F 또는 [탈출]")
+		toast(I18n.t("hud.escape_prompt"))
 
 
 ## 가구 열기: 필요한 인원(대장 + 따라오는 동료)이 모여 시간을 들여 연다
@@ -539,7 +558,7 @@ func start_search(sp: SearchSpot) -> bool:
 		return false
 	var crew := direct_crew()
 	if crew.size() < sp.crew:
-		toast("힘이 부족해요! %s%s 열려면 %d마리가 필요해요 (지금 %d마리)" % [sp.display_name, _object(sp.display_name), sp.crew, crew.size()])
+		toast(I18n.t("mission.search_need", [sp.crew, sp.localized_name(), crew.size()]))
 		return false
 	var members: Array[Hamster] = crew.slice(0, sp.crew)
 	var from: Array[Vector2] = []
@@ -548,7 +567,7 @@ func start_search(sp: SearchSpot) -> bool:
 		h.busy = true
 		from.append(h.global_position)
 	search = {"spot": sp, "members": members, "from": from, "t": 0.0}
-	toast("%s%s 여는 중…" % [sp.display_name, _object(sp.display_name)] if sp.crew == 1 else "%d마리가 힘을 합쳐 %s%s 여는 중…" % [sp.crew, sp.display_name, _object(sp.display_name)])
+	toast(I18n.t("mission.searching", [sp.localized_name()]) if sp.crew == 1 else I18n.t("mission.searching_team", [sp.crew, sp.localized_name()]))
 	return true
 
 
@@ -593,49 +612,49 @@ func _open_spot() -> void:
 		squad.set_state(h, Hamster.State.FREE)
 	squad.seed_trail(Vector2.UP, 30.0)
 	if sp.content == "":
-		toast("%s%s 텅 비어 있어요…" % [sp.display_name, _topic(sp.display_name)])
+		toast(I18n.t("mission.empty", [sp.localized_name()]))
 		return
 	var it := item(sp.content)
 	var drop := sp.front + Vector2(0, 8)
-	var l := _add_loot(it, drop, drop, sp.display_name + " 안")
+	var l := _add_loot(it, drop, drop, I18n.t("mission.inside", [sp.localized_name()]))
 	l.pop_out(sp.center() - drop)
 	sp.content = ""
-	toast("%s 안에서 %s%s 찾았어요!" % [sp.display_name, it.display_name, _object(it.display_name)])
+	toast(I18n.t("mission.found_in", [it.localized_name(), sp.localized_name()]))
 
 
 func read_note(n: Note) -> String:
 	n.read = true
-	note_read.emit(n.display_name, n.text)
+	note_read.emit(n.localized_name(), n.text)
 	return n.text
 
 
 func start_direct(l: Loot) -> bool:
 	var crew := direct_crew()
 	if direct_power() < l.item.min_carriers:
-		toast("인원이 부족해요 (현재 %d / 필요 %d마리)%s" % [direct_power(), l.item.min_carriers, "" if has_cart else " | 미니 수레가 있으면 한 마리 몫을 해요"])
+		toast(I18n.t("mission.crew_short", [direct_power(), l.item.min_carriers, "" if has_cart else I18n.t("mission.cart_help")]))
 		return false
 	var t := CarryTeam.new(self, CarryTeam.Mode.DIRECT, l, crew)
 	teams.append(t)
 	teams_changed.emit()
-	toast("%s 직접 운반! 방향키로 출입구까지 (E 내려놓기)" % l.item.display_name)
+	toast(I18n.t("mission.direct_carry", [l.item.localized_name()]))
 	return true
 
 
 ## 자동 운반 배정이 가능한지. 안 되면 이유 문구, 되면 "".
 func assign_error(l: Loot, n: int) -> String:
 	if l == null or not l.is_free():
-		return "옮길 물건이 없어요"
+		return I18n.t("mission.no_loot")
 	if direct_team():
-		return "직접 운반 중엔 배정할 수 없어요"
+		return I18n.t("mission.no_assign_direct")
 	if auto_team_count() >= stage.max_concurrent_teams:
-		return "자동 운반팀은 동시에 %d팀까지예요" % stage.max_concurrent_teams
+		return I18n.t("mission.team_cap", [stage.max_concurrent_teams])
 	var avail := squad.free_followers().size()
 	if avail < l.item.min_carriers:
-		return "따라오는 동료가 부족해요 (현재 %d / 필요 %d마리, 대장 제외)" % [avail, l.item.min_carriers]
+		return I18n.t("mission.followers_short", [avail, l.item.min_carriers])
 	if n < l.item.min_carriers or n > mini(l.item.max_carriers, avail):
-		return "배정 인원은 %d~%d마리예요" % [l.item.min_carriers, mini(l.item.max_carriers, avail)]
+		return I18n.t("mission.assign_range", [l.item.min_carriers, mini(l.item.max_carriers, avail)])
 	if map.nav.find_path(l.item.size_key(), l.global_position, exit_target()).is_empty():
-		return "출입구까지 지나갈 길이 없어요"
+		return I18n.t("mission.no_path")
 	return ""
 
 
@@ -658,14 +677,14 @@ func assign_auto(l: Loot, n: int) -> bool:
 	var t := CarryTeam.new(self, CarryTeam.Mode.AUTO, l, members)
 	teams.append(t)
 	teams_changed.emit()
-	toast("%s 운반팀 %d마리 출발!" % [l.item.display_name, n])
+	toast(I18n.t("mission.assign_start", [l.item.localized_name(), n]))
 	return true
 
 
 ## R: 출입구에서 기다리는 동료를 부른다
 func recall() -> void:
 	var n := squad.recall()
-	toast("동료 %d마리를 불렀어요" % n if n > 0 else "부를 동료가 없어요")
+	toast(I18n.t("mission.called", [n]) if n > 0 else I18n.t("mission.nobody_to_call"))
 
 
 ## C: 가장 최근 자동 운반팀 취소
@@ -674,19 +693,19 @@ func cancel_last_team() -> void:
 		if not teams[i].is_direct():
 			cancel_team(teams[i])
 			return
-	toast("취소할 운반팀이 없어요")
+	toast(I18n.t("mission.no_cancel_team"))
 
 
 func cancel_team(t: CarryTeam) -> void:
-	var name := t.loot.item.display_name
+	var name := t.loot.item.localized_name()
 	var danger := _team_in_danger(t)
 	t.cancel(danger)
 	if danger and not t.is_direct():
-		toast("%s 운반을 취소했어요. 동료가 숨어요" % name)
+		toast(I18n.t("mission.cancel_danger", [name]))
 	elif danger:
-		toast("%s을(를) 내려놓았어요. 동료가 숨어요" % name)
+		toast(I18n.t("mission.drop_flee", [name]))
 	else:
-		toast("%s 운반을 취소했어요. 동료가 돌아와요" % name if not t.is_direct() else "%s을(를) 내려놓았어요" % name)
+		toast(I18n.t("mission.cancel_safe", [name]) if not t.is_direct() else I18n.t("mission.drop", [name]))
 
 
 ## F: 출입구 안에서만 탈출
@@ -694,10 +713,10 @@ func try_escape() -> void:
 	if not running:
 		return
 	if direct_team():
-		toast("물건을 출입구 안까지 옮기거나 내려놓고 탈출하세요")
+		toast(I18n.t("mission.need_drop_to_escape"))
 		return
 	if not leader_in_exit():
-		toast("출입구(현관 매트)에서만 탈출할 수 있어요")
+		toast(I18n.t("mission.escape_zone_only"))
 		return
 	finish(true)
 
@@ -716,13 +735,13 @@ func on_team_finished(t: CarryTeam, it: ItemData, delivered: bool) -> void:
 		return
 	var was_met := required_met()
 	claimed.append(it)
-	toast("%s 반출 성공! +%d해씨" % [it.display_name, it.value])
+	toast(I18n.t("mission.loot_out", [it.localized_name(), it.value]))
 	if extra:
 		extra.claim()
 		claimed.append(extra.item)
-		toast("보따리 속 %s도 반출! +%d해씨" % [extra.item.display_name, extra.item.value])
+		toast(I18n.t("mission.bundle_out", [extra.item.localized_name(), extra.item.value]))
 	if not was_met and required_met():
-		toast("필수 목표 달성! 더 훔치거나 출입구에서 탈출하세요")
+		toast(I18n.t("mission.required_met"))
 
 
 # --- 도둑 보따리 -------------------------------------------------------------------
@@ -753,7 +772,7 @@ func stash_in_bundle(l: Loot) -> void:
 	l.team = null
 	l.hide()
 	l.set_physics_process(false)
-	toast("보따리에 %s%s 담았어요! 반출하면 함께 나가요" % [l.item.display_name, _object(l.item.display_name)])
+	toast(I18n.t("mission.bundle_pack", [l.item.localized_name()]))
 
 
 ## 운반이 끊기면 보따리 물건은 그 자리 옆에 떨어진다
@@ -763,7 +782,7 @@ func _drop_bundle(l: Loot, at: Vector2) -> void:
 	l.show()
 	l.set_physics_process(true)
 	l.queue_redraw()
-	toast("보따리에서 %s%s 떨어졌어요" % [l.item.display_name, _topic(l.item.display_name).replace("은", "이").replace("는", "가")])
+	toast(I18n.t("mission.bundle_drop", [l.item.localized_name()]))
 
 
 func _spawn_cat() -> void:
@@ -797,15 +816,35 @@ func _patrol_loop(points: Array[Vector2]) -> Array[Vector2]:
 	return out
 
 
+## 지금 운반 속도에 곱할 에너지바 배수 (효과 중이면 1.5)
+func energy_mult() -> float:
+	return ENERGY_MULT if energy_t > 0.0 else 1.0
+
+
+## G: 해씨 에너지바를 먹는다 → 8초 동안 모든 운반팀(직접·자동) 운반 속도 +50%. 효과 중에 또 먹으면 시간이 다시 8초로
+func use_energy_bar() -> bool:
+	if not running:
+		return false
+	if energy_bars <= 0:
+		toast(I18n.t("mission.no_energy"))
+		return false
+	energy_bars -= 1
+	if campaign:
+		Profile.use_item("energy_bar")
+	energy_t = ENERGY_TIME
+	toast(I18n.t("mission.energy_used", [int(ENERGY_TIME), int(round((ENERGY_MULT - 1.0) * 100.0)), energy_bars]))
+	return true
+
+
 ## T: 고양이 간식을 대장 앞에 떨어뜨린다 → 고양이가 6초 동안 먹는다
 func use_treat() -> bool:
 	if not running:
 		return false
 	if treats <= 0:
-		toast("고양이 간식이 없어요 (본부 상점에서 살 수 있어요)")
+		toast(I18n.t("mission.no_treat"))
 		return false
 	if cat == null:
-		toast("지금은 고양이가 없어요")
+		toast(I18n.t("mission.no_cat"))
 		return false
 	treats -= 1
 	if campaign:
@@ -815,7 +854,7 @@ func use_treat() -> bool:
 	for q in map.nav.find_path("M", cat.global_position, pos):
 		path.append(q)
 	cat.call("distract", pos, TREAT_TIME, path)
-	toast("고양이 간식! %d초 동안 먹느라 바빠요 (남은 간식 %d)" % [int(TREAT_TIME), treats])
+	toast(I18n.t("mission.treat_used", [int(TREAT_TIME), treats]))
 	return true
 
 
@@ -824,15 +863,46 @@ func _tick_cat(delta: float) -> void:
 		return
 	var victim = cat.call("tick", delta, squad.hamsters)
 	if victim is Hamster:
-		capture_hamster(victim)
+		cat_pounce(victim)
+
+
+## 고양이가 덮쳤다: 뽁뽁이 갑옷이 있으면 자동으로 하나 써서 막고, 없으면 잡힌다
+func cat_pounce(h: Hamster) -> void:
+	if bubbles <= 0:
+		capture_hamster(h)
+		return
+	bubbles -= 1
+	if campaign:
+		Profile.use_item("bubble_wrap")
+	if cat:
+		cat.call("startle", h.global_position, STARTLE_TIME)
+	_pop_fx(h.global_position)
+	toast(I18n.t("mission.bubble_block", [bubbles]))
+
+
+## "뽁!" 글자가 위로 떠오르며 사라진다
+func _pop_fx(at: Vector2) -> void:
+	var l := Label.new()
+	l.text = I18n.t("fx.pop")
+	l.add_theme_font_size_override("font_size", 14)
+	l.add_theme_color_override("font_color", Color("fdf3d4"))
+	l.add_theme_color_override("font_outline_color", Color("3a2b2e"))
+	l.add_theme_constant_override("outline_size", 4)
+	l.position = at + Vector2(-12, -44)
+	l.z_index = 50
+	world.add_child(l)
+	var tw := l.create_tween()
+	tw.tween_property(l, "position:y", l.position.y - 18.0, 0.8)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.3)
+	tw.tween_callback(l.queue_free)
 
 
 func _on_cat_alert(level: String) -> void:
 	match level:
 		"suspect":
-			toast("고양이가 뭔가 눈치챘어요")
+			toast(I18n.t("mission.cat_suspect"))
 		"chase":
-			toast("고양이가 쫓아와요!")
+			toast(I18n.t("mission.cat_chase"))
 
 
 func nearest_hide(from: Vector2) -> Vector2:
@@ -859,6 +929,11 @@ func _team_in_danger(t: CarryTeam) -> bool:
 func capture_hamster(h: Hamster) -> void:
 	if not running or h == null or not h.is_active():
 		return
+	# 해씨 줍기: 잡힌 햄스터 볼주머니 속 해씨는 잃는다
+	if seed_run:
+		var lost := seed_run.lose_pouch(h)
+		if lost > 0:
+			toast(I18n.t("seedrun.pouch_lost", [lost]))
 	# 고양이 등 바구니에 담긴다 (대장 자리를 넘기기 전 외형으로)
 	if cat:
 		cat.call("carry", "leader" if h.is_leader() else h.look_id)
@@ -867,16 +942,16 @@ func capture_hamster(h: Hamster) -> void:
 		var next := _pick_successor(h)
 		if next == null:
 			squad.set_state(h, Hamster.State.CAPTURED)
-			toast("대장이 붙잡혔어요")
+			toast(I18n.t("mission.leader_caught"))
 			finish(false)
 			return
 		_remove_from_teams(next)
 		squad.promote(next)
-		toast("대장이 붙잡혔어요. 동료가 이어 받아요")
+		toast(I18n.t("mission.leader_passed"))
 	_remove_from_teams(h)
 	squad.set_state(h, Hamster.State.CAPTURED)
 	h.velocity = Vector2.ZERO
-	toast("고양이가 한 마리를 붙잡았어요")
+	toast(I18n.t("mission.cat_caught_one"))
 	_drop_short_teams()
 	if _living_count() <= 0:
 		finish(false)
@@ -931,7 +1006,7 @@ func _drop_short_teams() -> void:
 		if t.carrier_count() < t.loot.item.min_carriers:
 			var danger := _team_in_danger(t)
 			t.cancel(danger)
-			toast("%s을(를) 들 힘이 부족해 내려놓았어요" % t.loot.item.display_name)
+			toast(I18n.t("mission.drop_short", [t.loot.item.localized_name()]))
 
 
 func finish(escaped: bool) -> void:
@@ -941,6 +1016,14 @@ func finish(escaped: bool) -> void:
 	squad.paused = true
 	input_locked = true
 	result = MissionResult.build(stage, claimed, escaped, squad.hamsters, map.exit_rect, time_left)
+	if seed_run:
+		# 해씨 줍기: 출입구에서 비운 해씨만, 오늘 처음이면 상한까지 받는다 (정산·별 없음)
+		var first := Profile.seed_run_open_today()
+		var paid := Profile.claim_seed_run(seed_run.banked) if campaign else 0
+		report = {"seed_run": true, "banked": seed_run.banked, "total": paid,
+			"practice": campaign and not first, "capped": seed_run.banked > Profile.SEED_RUN_CAP, "carried_lost": seed_run.carried_value()}
+		ended.emit(result)
+		return
 	if campaign:
 		report = Settlement.compute(result, stage, Profile.record(stage.id), Profile.legendary_acquired, Profile.codex_seen())
 		Profile.apply(report)
@@ -1006,6 +1089,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		cancel_last_team()
 	elif event.is_action_pressed("treat"):
 		use_treat()
+	elif event.is_action_pressed("energy"):
+		use_energy_bar()
 	elif event.is_action_pressed("escape"):
 		try_escape()
 	else:

@@ -24,6 +24,7 @@ var _fails: Array[String] = []
 
 func _ready() -> void:
 	Profile.autosave = false
+	Profile.unlock_all = false   # 잠금·인원 규칙을 검사하므로 시험 플레이 설정은 끈다
 	_q1_list()
 	await _q2_paths()
 	await _q2b_no_chase()
@@ -66,7 +67,7 @@ func _q1_list() -> void:
 	for st in Profile.stage_list():
 		ids.append(st.id)
 	_expect(ids.slice(0, 10) == Array(ROOM_STAGES, TYPE_STRING, "", null), "Q1: chapter 1 should come first: %s" % [ids])
-	_expect(ids.size() == 15 and ids[10] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
+	_expect(ids.size() == 17 and ids[10] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
 	_expect(Profile.is_unlocked(_stage("room_s01")) and not Profile.is_unlocked(_stage("room_s02")), "Q1: only room 1 open at start")
 	_expect(not Profile.is_unlocked(_stage("house_s01")), "Q1: house locked at start")
 	var needs: Array[int] = []
@@ -178,9 +179,9 @@ func _q3_economy() -> void:
 	var st10 := _stage("room_s10")
 	var again := Settlement.compute(_result(st10, ["gold_watch"], "e10b"), st10, Profile.record(st10.id), Profile.legendary_acquired)
 	_expect(int(again["rank_up"]) == -1, "Q3: no second rank up")
-	_expect(int(again["total"]) == 500 and not again["first_clear"] and (again["legendary_new"] as Array).is_empty(), "Q3: second watch = repeat 500 only (%s)" % [again["lines"]])
+	_expect(int(again["total"]) == 200 and not again["first_clear"] and (again["legendary_new"] as Array).is_empty(), "Q3: second watch pays 200, 40 percent of the 500 repeat (%s)" % [again["lines"]])
 	Profile.apply(again)
-	_expect(Profile.seeds == before + 500, "Q3: repeat reward applied once")
+	_expect(Profile.seeds == before + 200, "Q3: repeat reward applied once")
 	_expect(not Profile.apply(again), "Q3: same result must not apply twice")
 	print("[Q3] economy (stage:crew/seeds): %s, after repeat %d" % [" ".join(log), Profile.seeds])
 

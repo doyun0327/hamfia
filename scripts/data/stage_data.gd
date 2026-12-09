@@ -54,3 +54,22 @@ extends Resource
 ## 이 작전에서 열려 있는 구역 (map.json rooms 이름). 비면 집 전체가 열림.
 ## 열린 구역과 닫힌 구역 사이 문은 잠긴 문으로 막힌다 → 작전이 진행될수록 넓어진다
 @export var open_rooms := []
+## 오늘의 해씨 줍기 판 (물건 대신 바닥에 해씨, 동료 최대 3, 하루 한 번 받음). scenes/mission/seed_run/seed_run.gd
+@export var seed_run := false
+
+
+func localized_name() -> String:
+	return I18n.t("stage.%s.name" % id, null, display_name)
+
+
+func localized_desc() -> String:
+	return I18n.t("stage.%s.desc" % id, null, description)
+
+
+func localized_place() -> String:
+	var key := "stage.place.oneroom" if map == "one_room" else "stage.place.house"
+	return I18n.t(key, null, place_name)
+
+
+func localized_event(raw: String) -> String:
+	return I18n.event_text(raw)

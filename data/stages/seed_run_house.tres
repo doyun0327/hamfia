@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "seed_run_house"
+display_name = "오늘의 해씨 줍기"
+place_name = "인간의 집"
+map = "human_house"
+chapter = 0
+order = 0
+description = "바닥 가득 해바라기씨! 볼주머니에 담아 출입구에서 비워요 (하루 한 번, 최대 600해씨)"
+unlock_after = ""
+first_clear_reward = 0
+time_limit = 90.0
+time_events = {
+30: "남은 시간 30초! 출입구로 돌아가 볼주머니를 비워요"
+}
+required = {}
+bonus_value = 0
+max_participants = 4
+max_concurrent_teams = 0
+loot = []
+spots = []
+hidden = []
+notes = []
+cat_patrol = [Vector2(300, 420), Vector2(240, 690), Vector2(900, 690), Vector2(760, 1000), Vector2(1000, 960)]
+cat_speed = 1.0
+open_rooms = []
+seed_run = true

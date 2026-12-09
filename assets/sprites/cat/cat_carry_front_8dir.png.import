@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2kyo1ewb6h7k"
-path="res://.godot/imported/cat_4dir.png-e3a475e2ffdee950aa2d9275354cd1aa.ctex"
+uid="uid://hhlfocsawyh0"
+path="res://.godot/imported/cat_carry_front_8dir.png-66dfdd855ede897bad4f3f8e211ea398.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cat/cat_4dir.png"
-dest_files=["res://.godot/imported/cat_4dir.png-e3a475e2ffdee950aa2d9275354cd1aa.ctex"]
+source_file="res://assets/sprites/cat/cat_carry_front_8dir.png"
+dest_files=["res://.godot/imported/cat_carry_front_8dir.png-66dfdd855ede897bad4f3f8e211ea398.ctex"]
 
 [params]
 

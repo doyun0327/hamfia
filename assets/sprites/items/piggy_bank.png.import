@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://74nglv1g4s1j"
-path="res://.godot/imported/cat_carry_front_4dir.png-9fc344d825219ba4d01da013c0a8aaba.ctex"
+uid="uid://bcju6y4aobi2r"
+path="res://.godot/imported/piggy_bank.png-7cddbb559358bd11d8a55d3262abffa6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/cat/cat_carry_front_4dir.png"
-dest_files=["res://.godot/imported/cat_carry_front_4dir.png-9fc344d825219ba4d01da013c0a8aaba.ctex"]
+source_file="res://assets/sprites/items/piggy_bank.png"
+dest_files=["res://.godot/imported/piggy_bank.png-7cddbb559358bd11d8a55d3262abffa6.ctex"]
 
 [params]
 

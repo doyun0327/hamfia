@@ -9,6 +9,8 @@ const TXT := Color("fbf3e6")
 const DIM := Color("c9b9a6")
 const BTN := Color("6b4232")
 
+var _box: VBoxContainer
+
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -22,25 +24,39 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(260, 0)
-	box.add_theme_constant_override("separation", 10)
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_child(box)
-	box.add_child(_title("햄찌 도적단"))
-	box.add_child(_sub("PC 웹 · 최대 2인 협동"))
-	box.add_child(_gap(8))
-	box.add_child(_btn("혼자 출동하기", _solo))
-	box.add_child(_btn("친구와 출동하기", _coop))
-	var hint := _sub("친구와 출동은 로컬 멀티 서버가 필요해요\n(server 폴더에서 npm start)")
+	_box = VBoxContainer.new()
+	_box.custom_minimum_size = Vector2(280, 0)
+	_box.add_theme_constant_override("separation", 10)
+	_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.add_child(_box)
+	I18n.language_changed.connect(func(_l: String) -> void: _rebuild())
+	_rebuild()
+
+
+func _rebuild() -> void:
+	for c in _box.get_children():
+		c.queue_free()
+	# 게임 이름: 로고 "HAMFIA" 는 고정, 부제는 언어에 따라 (햄찌도적단 / Hamster Heist Gang)
+	_box.add_child(_title(I18n.t("menu.title")))
+	var subtitle := _sub(I18n.t("menu.subtitle"))
+	subtitle.add_theme_font_size_override("font_size", 15)
+	subtitle.add_theme_color_override("font_color", TXT)
+	_box.add_child(subtitle)
+	_box.add_child(_sub(I18n.t("menu.tagline")))
+	_box.add_child(_gap(8))
+	_box.add_child(_btn(I18n.t("menu.solo"), _solo))
+	_box.add_child(_btn(I18n.t("menu.coop"), _coop))
+	_box.add_child(_btn(I18n.t("menu.settings"), _settings))
+	var hint := _sub(I18n.t("menu.coop_hint"))
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(hint)
+	_box.add_child(hint)
 
 
 func _title(t: String) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 28)
 	l.add_theme_color_override("font_color", TXT)
 	return l
@@ -82,7 +98,6 @@ func _btn(text: String, cb: Callable) -> Button:
 	return b
 
 
-## 혼자 출동: 본부(작전실·영입·상점)로 간다. 대장 혼자 시작 (기획서 §6)
 func _solo() -> void:
 	var parent := get_parent()
 	if parent.has_method("show_hq"):
@@ -98,3 +113,14 @@ func _coop() -> void:
 	var lobby := LOBBY.instantiate()
 	parent.add_child(lobby)
 	queue_free()
+
+
+func _settings() -> void:
+	var parent := get_parent()
+	if parent.has_method("show_hq"):
+		parent.show_hq()
+		# HQ 가 붙은 다음 프레임에 설정 탭
+		await get_tree().process_frame
+		var hq = parent.get_child(parent.get_child_count() - 1)
+		if hq and hq.has_method("_set_tab"):
+			hq._set_tab("settings")

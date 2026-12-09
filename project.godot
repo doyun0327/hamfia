@@ -17,6 +17,7 @@ EventBus="*res://autoload/event_bus.gd"
 DebugCapture="*res://autoload/debug_capture.gd"
 NetSession="*res://autoload/net_session.gd"
 Profile="*res://autoload/profile.gd"
+I18n="*res://autoload/i18n.gd"
 
 [display]
 

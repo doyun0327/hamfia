@@ -41,5 +41,11 @@ func size_key() -> String:
 	return SizeClass.keys()[size_class]
 
 
+func localized_name() -> String:
+	return I18n.t("item.%s.name" % id, null, display_name)
+
+
 func carriers_text() -> String:
-	return "%d마리" % min_carriers if min_carriers == max_carriers else "%d~%d마리" % [min_carriers, max_carriers]
+	if min_carriers == max_carriers:
+		return I18n.t("hud.carriers_one", [min_carriers])
+	return I18n.t("hud.carriers_range", [min_carriers, max_carriers])

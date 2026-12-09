@@ -22,7 +22,7 @@ time_events = {
 required = {
 "wallet": 1
 }
-bonus_value = 250
+bonus_value = 200
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{

@@ -24,6 +24,7 @@ func _ready() -> void:
 	await _case_d()
 	await _case_e()
 	await _case_f()
+	await _case_g()
 	print("")
 	if _fails.is_empty():
 		print("PHASE23 TEST: PASS")
@@ -42,7 +43,7 @@ func _new_mission(time_limit := 600.0, followers := 9) -> Mission:
 	m.follower_count = followers
 	m.cat_enabled = false
 	# 운반 규칙은 디버그 10마리로 노트북 작전(스테이지 3)에서 검증한다 (계획서 Phase 2~3)
-	m.stage = load("res://data/stages/house_s03.tres").duplicate()
+	m.stage = load("res://tests/fixtures/house_s03.tres").duplicate()
 	m.stage.time_limit = time_limit
 	add_child(m)
 	await get_tree().physics_frame
@@ -353,8 +354,61 @@ func _case_f() -> void:
 			break
 		m.capture_hamster(alive)
 		guard += 1
-	if m.running or m.result == null or not m.result.reason_text().contains("붙잡"):
+	if m.running or m.result == null or m.result.reason_text() != I18n.t("mission.all_caught"):
 		_fail("F: wiping the squad should end the mission")
 	else:
 		print("[F] capture successor=%s wiped=%s" % [m.squad.leader.uid != leader_id, m.result.reason_text()])
 	await _end(m)
+
+
+## G: 4마리가 모여 있을 때 고양이가 한 마리를 잡으면, 남은 무리가 흩어질 시간이 있어야 한다
+##    (예전엔 2초 쉬고 곧바로 다시 덮쳐서 가만히 있던 무리가 줄줄이 잡혔다)
+func _case_g() -> void:
+	var m: Mission = MISSION.instantiate()
+	m.loot_seed = 7
+	m.follower_count = 3
+	m.stage = load("res://tests/fixtures/house_s03.tres").duplicate()
+	m.stage.time_limit = 600.0
+	add_child(m)
+	await get_tree().physics_frame
+	await _frames(m, 30)
+	var cat = m.cat
+	if cat == null:
+		_fail("G: no cat")
+		await _end(m)
+		return
+	# 출입구 안전구역 밖 복도에 4마리를 모아 둔다
+	var spot := Vector2(560, 690)
+	for i in m.squad.hamsters.size():
+		m.squad.hamsters[i].global_position = spot + Vector2(-10 * i, 4 * (i % 2))
+	m.squad.seed_trail(Vector2.RIGHT, 40.0)
+	await _frames(m, 20)
+	cat.global_position = m.squad.leader.global_position + Vector2(80, 0)
+	cat.set("facing", Vector2.LEFT)
+	cat.set("mode", 2)   # CHASE
+	var first_t := -1
+	for f in 240:
+		await get_tree().physics_frame
+		if _captured(m) >= 1:
+			first_t = f
+			break
+	if first_t < 0:
+		_fail("G: the cat should catch one hamster from the group")
+		await _end(m)
+		return
+	# 아무도 안 움직여도 물고 가는 동안(멈춤 1.2초 + 물고 가기 2초)엔 더 잡지 않는다
+	await _frames(m, 180)
+	var after := _captured(m)
+	if after != 1:
+		_fail("G: the cat caught %d hamsters within 3 s of the first capture" % after)
+	else:
+		print("[G] capture grace: 1 caught, the other %d had 3 s to scatter (cat mode %d)" % [m.squad.hamsters.size() - 1, int(cat.get("mode"))])
+	await _end(m)
+
+
+func _captured(m: Mission) -> int:
+	var n := 0
+	for h in m.squad.hamsters:
+		if h.state == Hamster.State.CAPTURED:
+			n += 1
+	return n

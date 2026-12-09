@@ -6,11 +6,13 @@
 script = ExtResource("1")
 id = "house_s03"
 display_name = "노트북 대작전"
-order = 15
-description = "노트북은 다섯 마리가 힘을 합쳐야 들 수 있어요"
-unlock_after = "house_s05"
-first_clear_reward = 300
 place_name = "인간의 집"
+map = "human_house"
+chapter = 2
+order = 15
+description = "서재까지 열렸어요. 노트북은 다섯 마리가 힘을 합쳐야 들 수 있어요"
+unlock_after = "house_s05"
+first_clear_reward = 250
 time_limit = 180.0
 time_events = {
 10: "현관문 밖에서 발소리가 들려요…",
@@ -20,7 +22,7 @@ time_events = {
 required = {
 "laptop": 1
 }
-bonus_value = 1500
+bonus_value = 1300
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{
@@ -31,10 +33,6 @@ loot = [{
 "item": "sock",
 "pos": Vector2(240, 302),
 "show": Vector2(228, 252)
-}, {
-"item": "chair",
-"pos": Vector2(1050, 1010),
-"show": Vector2(1050, 1010)
 }]
 spots = [{
 "prop": "e_shoecab",
@@ -143,11 +141,8 @@ hidden = [{
 "item": "phone",
 "spots": ["l_sofa", "bed_ns_l", "bed_ns_r", "st_desk", "k_counter"]
 }, {
-"item": "sock",
-"spots": ["bed_laundry", "e_shoecab", "l_sofa", "bed_wardrobe"]
-}, {
-"item": "sock",
-"spots": ["bed_laundry", "e_shoecab", "l_sofa", "bed_wardrobe"]
+"item": "snack_box",
+"spots": ["st_boxes", "l_sofa", "bed_wardrobe"]
 }]
 notes = [{
 "name": "냉장고 메모",
@@ -165,4 +160,5 @@ notes = [{
 "mark": Vector2(372, 616),
 "about": "phone"
 }]
+cat_speed = 1.1
 open_rooms = []

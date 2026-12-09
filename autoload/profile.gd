@@ -10,33 +10,35 @@ const VERSION := 1
 
 ## 영입 비용: n번째 동료 (D32). 6번째부터 +100씩
 const RECRUIT_COSTS := [300, 400, 500, 600, 700]
-## 숙소: 수용 인원(대장 포함, D27) / 확장 비용
+## 숙소: 수용 인원(대장 포함, D27) / 확장 비용.
+## 영입 후보가 9마리(대장 포함 10)이고 한 작전 최대 10마리라 LV.2 가 끝이다 (D55)
 const DORM := [
 	{"cap": 5, "cost": 0},
 	{"cap": 10, "cost": 1500},
-	{"cap": 20, "cost": 5000},
-	{"cap": 35, "cost": 15000},
-	{"cap": 50, "cost": 40000},
 ]
-## 영입 후보 (고정 목록, D32): 털색 ID → 이름
+## 영입 후보 (고정 목록, D32): 털색 ID → 표시는 I18n recruit.{id}
 const RECRUITS := {
-	"golden": "골디", "white": "솜뭉치", "gray": "잿빛이",
-	"black": "까망이", "cream": "크림이", "cocoa": "코코아",
-	"orange": "귤이", "silver": "은방울", "choco": "초코",
+	"golden": "golden", "white": "white", "gray": "gray",
+	"black": "black", "cream": "cream", "cocoa": "cocoa",
+	"orange": "orange", "silver": "silver", "choco": "choco",
 }
-## 장비 상점: 단계마다 값이 오른다
+## 장비 상점: 이름·설명은 I18n shop.{id}.name / .desc
 const SHOP := {
-	"shoes": {"name": "햄찌 운동화", "desc": "도적단 이동 속도 +12%", "costs": [150, 350, 700]},
-	"gloves": {"name": "미끄럼 방지 장갑", "desc": "물건 운반 속도 +15%", "costs": [200, 450, 900]},
-	"teeth": {"name": "튼튼 앞니", "desc": "서랍·문 여는 시간 -20%", "costs": [180, 420]},
-	"flashlight": {"name": "손전등", "desc": "작전 시작 때 가장 값진 물건을 숨긴 곳이 반짝여요", "costs": [300]},
-	"cart": {"name": "미니 수레", "desc": "직접 운반 때 수레가 한 마리 몫을 들어요 (혼자서 휴대폰도!)", "costs": [400]},
-	"bundle": {"name": "도둑 보따리", "desc": "직접 운반 중 작은 물건 하나를 E로 더 담아 함께 반출해요", "costs": [350]},
+	"shoes": {"costs": [150, 350, 700]},
+	"gloves": {"costs": [200, 450, 900]},
+	"teeth": {"costs": [180, 420]},
+	"flashlight": {"costs": [300]},
+	"cart": {"costs": [250]},
+	"bundle": {"costs": [350]},
 }
 const SHOP_ORDER := ["shoes", "gloves", "teeth", "flashlight", "cart", "bundle"]
-## 소모품: 작전에 들고 가서 쓰면 없어진다
+## 소모품: 이름·설명은 I18n shop.{id}.name / .desc
 const CONSUMABLES := {
-	"treat": {"name": "고양이 간식", "desc": "작전 중 T로 떨어뜨리면 고양이가 6초 동안 먹느라 멈춰요", "cost": 80, "max": 5},
+	"treat": {"cost": 80, "max": 5},
+	# 해씨 에너지바: 작전 중 G → 8초 동안 운반 속도 +50% (장갑과 겹쳐 곱해진다)
+	"energy_bar": {"cost": 100, "max": 5},
+	# 뽁뽁이 갑옷: 고양이가 덮치는 순간 자동으로 한 번 막는다 (그 햄스터는 안 잡히고 고양이는 3초 놀라 멈춤)
+	"bubble_wrap": {"cost": 150, "max": 3},
 }
 const STAGES := [
 	# 챕터 1: 자취생의 원룸 (계획서 §27, 대장 혼자 → 황금 손목시계 5마리)
@@ -50,12 +52,14 @@ const STAGES := [
 	"res://data/stages/room_s08.tres",
 	"res://data/stages/room_s09.tres",
 	"res://data/stages/room_s10.tres",
-	# 챕터 2: 인간의 집 (손목시계를 얻으면 열림)
+	# 챕터 2: 인간의 집 (손목시계를 얻으면 열림, 3마리 → 8마리, 황금 저금통 D56)
 	"res://data/stages/house_s01.tres",
 	"res://data/stages/house_s04.tres",
 	"res://data/stages/house_s02.tres",
 	"res://data/stages/house_s05.tres",
 	"res://data/stages/house_s03.tres",
+	"res://data/stages/house_s06.tres",
+	"res://data/stages/house_s07.tres",
 ]
 
 var seeds := 0
@@ -67,6 +71,14 @@ var stage_records := {}            # 스테이지 ID → {first_cleared, best_st
 var legendary_acquired: Array[String] = []   # 금고에 넣은 전설 보물 ID (D29·D30)
 var codex := {}                    # 도감: 반출한 일반 물건 ID → 반출 횟수
 var applied_results: Array[String] = []
+## 언어 코드 ("en" / "ko"). 빈 문자열이면 아직 첫 언어 선택을 안 함
+var language := ""
+## 오늘의 해씨 줍기를 마지막으로 받은 날 ("YYYY-MM-DD"). 같은 날엔 연습 판만
+var seed_run_day := ""
+
+## 시험 플레이용 (2026-12-09 사용자 요청): 모든 작전을 열고, 인원이 모자라면 그 작전에만 임시 동료를 채운다.
+## 저장·정산·영입에는 영향 없음. 출시 전엔 false 로. 테스트(Phase5·6)는 false 로 돌린다
+var unlock_all := true
 
 ## 테스트는 저장 위치를 바꾸거나 저장을 끌 수 있다
 var save_path := SAVE_PATH
@@ -79,6 +91,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	seeds = 0
+	seed_run_day = ""
 	recruits.clear()
 	dorm_level = 1
 	upgrades.clear()
@@ -106,15 +119,27 @@ func next_recruit_cost() -> int:
 	return RECRUIT_COSTS[i] if i < RECRUIT_COSTS.size() else RECRUIT_COSTS[-1] + 100 * (i - RECRUIT_COSTS.size() + 1)
 
 
+func recruit_name(look: String) -> String:
+	return I18n.t("recruit.%s" % look, null, look)
+
+
+func shop_name(id: String) -> String:
+	return I18n.t("shop.%s.name" % id, null, id)
+
+
+func shop_desc(id: String) -> String:
+	return I18n.t("shop.%s.desc" % id)
+
+
 func recruit_error(look: String) -> String:
 	if not RECRUITS.has(look):
-		return "없는 후보예요"
+		return I18n.t("err.unknown_candidate")
 	if recruits.has(look):
-		return "이미 영입했어요"
+		return I18n.t("err.already_recruited")
 	if crew_size() >= capacity():
-		return "숙소가 꽉 찼어요 (숙소 확장 필요)"
+		return I18n.t("err.dorm_full")
 	if seeds < next_recruit_cost():
-		return "해바라기씨가 부족해요"
+		return I18n.t("err.not_enough_seeds")
 	return ""
 
 
@@ -133,9 +158,9 @@ func dorm_next_cost() -> int:
 
 func dorm_error() -> String:
 	if dorm_level >= DORM.size():
-		return "최고 단계예요"
+		return I18n.t("err.max_level")
 	if seeds < dorm_next_cost():
-		return "해바라기씨가 부족해요"
+		return I18n.t("err.not_enough_seeds")
 	return ""
 
 
@@ -167,11 +192,11 @@ func shop_cost(id: String) -> int:
 
 func shop_error(id: String) -> String:
 	if not SHOP.has(id):
-		return "없는 물건이에요"
+		return I18n.t("err.unknown_item")
 	if shop_cost(id) < 0:
-		return "다 샀어요"
+		return I18n.t("err.sold_out")
 	if seeds < shop_cost(id):
-		return "해바라기씨가 부족해요"
+		return I18n.t("err.not_enough_seeds")
 	return ""
 
 
@@ -196,11 +221,11 @@ func item_count(id: String) -> int:
 
 func consumable_error(id: String) -> String:
 	if not CONSUMABLES.has(id):
-		return "없는 물건이에요"
+		return I18n.t("err.unknown_item")
 	if item_count(id) >= int(CONSUMABLES[id]["max"]):
-		return "더 들고 갈 수 없어요 (최대 %d개)" % int(CONSUMABLES[id]["max"])
+		return I18n.t("err.consumable_max", [int(CONSUMABLES[id]["max"])])
 	if seeds < int(CONSUMABLES[id]["cost"]):
-		return "해바라기씨가 부족해요"
+		return I18n.t("err.not_enough_seeds")
 	return ""
 
 
@@ -249,6 +274,8 @@ func record(stage_id: String) -> Dictionary:
 
 
 func is_unlocked(stage: StageData) -> bool:
+	if unlock_all:
+		return true
 	return stage.unlock_after == "" or bool(record(stage.unlock_after)["first_cleared"])
 
 
@@ -267,14 +294,14 @@ func has_legendary(id: String) -> bool:
 
 # --- 금고·도감·등급 -------------------------------------------------------------------
 
-## 금고 칸: 챕터마다 전설 보물 하나 (§30). item 이 비면 아직 만들지 않은 챕터
+## 금고 칸: 챕터마다 전설 보물 하나 (§30). 표시 문자는 I18n place.* / treasure.*
 const VAULT := [
-	{"chapter": 1, "place": "자취생의 원룸", "item": "gold_watch", "name": "황금 손목시계", "crew": 5},
-	{"chapter": 2, "place": "일반 가정집", "item": "", "name": "황금 텔레비전", "crew": 10},
-	{"chapter": 3, "place": "대형 마트", "item": "", "name": "황금 해바라기씨", "crew": 15},
-	{"chapter": 4, "place": "부잣집 저택", "item": "", "name": "황금 피아노", "crew": 25},
-	{"chapter": 5, "place": "왕실 보물관", "item": "", "name": "왕실의 황금 왕관", "crew": 35},
-	{"chapter": 6, "place": "박물관", "item": "", "name": "황금 햄스터상", "crew": 50},
+	{"chapter": 1, "place_key": "place.oneroom", "item": "gold_watch", "treasure_key": "treasure.gold_watch", "crew": 5},
+	{"chapter": 2, "place_key": "place.house_alt", "item": "piggy_bank", "treasure_key": "treasure.piggy_bank", "crew": 10},
+	{"chapter": 3, "place_key": "place.mart", "item": "", "treasure_key": "treasure.gold_seed", "crew": 15},
+	{"chapter": 4, "place_key": "place.mansion", "item": "", "treasure_key": "treasure.gold_piano", "crew": 25},
+	{"chapter": 5, "place_key": "place.palace", "item": "", "treasure_key": "treasure.gold_crown", "crew": 35},
+	{"chapter": 6, "place_key": "place.museum", "item": "", "treasure_key": "treasure.gold_statue", "crew": 50},
 ]
 ## 도감에 싣는 일반 물건 (챕터 1 → 프로토타입 물건 순)
 const CODEX_ITEMS := ["sock", "hairpin", "coin", "wallet", "phone", "mug", "remote", "snack_box", "small_bag", "ring", "shower_puff", "laptop", "chair"]
@@ -290,7 +317,7 @@ func rank_index() -> int:
 
 ## [등급, 명칭, 본부 모습]
 func rank() -> Array:
-	return Settlement.RANKS[rank_index()]
+	return Settlement.rank_entry(rank_index())
 
 
 ## 정산 보고서를 한 번만 반영한다 (같은 result_id 는 무시, 계획서 §3.4)
@@ -304,6 +331,10 @@ func apply(report: Dictionary) -> bool:
 	rec["clears"] = int(rec["clears"]) + (1 if report["success"] else 0)
 	if report["success"]:
 		rec["first_cleared"] = true
+	if report.get("claim_bonus", false):
+		rec["bonus_claimed"] = true
+	if report.get("claim_perfect", false):
+		rec["perfect_claimed"] = true
 	rec["best_stars"] = maxi(int(rec["best_stars"]), int(report["stars"]))
 	stage_records[report["stage_id"]] = rec
 	for id: String in report.get("legendary_new", []):
@@ -317,6 +348,14 @@ func apply(report: Dictionary) -> bool:
 
 # --- 저장 -------------------------------------------------------------------
 
+func vault_place(v: Dictionary) -> String:
+	return I18n.t(str(v.get("place_key", "")), null, str(v.get("place", "")))
+
+
+func vault_treasure(v: Dictionary) -> String:
+	return I18n.t(str(v.get("treasure_key", "")), null, str(v.get("name", "")))
+
+
 func to_dict() -> Dictionary:
 	return {
 		"version": VERSION,
@@ -329,6 +368,8 @@ func to_dict() -> Dictionary:
 		"legendary_acquired": legendary_acquired.duplicate(),
 		"codex": codex.duplicate(),
 		"applied_results": applied_results.slice(-50),
+		"language": language,
+		"seed_run_day": seed_run_day,
 	}
 
 
@@ -354,6 +395,41 @@ func from_dict(d: Dictionary) -> void:
 	applied_results.clear()
 	for r in d.get("applied_results", []):
 		applied_results.append(str(r))
+	language = str(d.get("language", language))
+	seed_run_day = str(d.get("seed_run_day", ""))
+
+
+# --- 오늘의 해씨 줍기 (D65) -------------------------------------------------------
+
+## 하루에 받을 수 있는 해씨 상한
+const SEED_RUN_CAP := 600
+const SEED_RUN_CREW := 4          # 대장 + 동료 3
+const SEED_RUN_HOUSE := "res://data/stages/seed_run_house.tres"
+const SEED_RUN_ROOM := "res://data/stages/seed_run_room.tres"
+
+
+static func today() -> String:
+	return Time.get_date_string_from_system()
+
+
+func seed_run_open_today() -> bool:
+	return seed_run_day != today()
+
+
+## 원룸 손목시계를 얻었으면 인간의 집, 아니면 원룸에서 줍는다
+func seed_run_stage() -> StageData:
+	return load(SEED_RUN_HOUSE if has_legendary("gold_watch") else SEED_RUN_ROOM)
+
+
+## 모은 해씨를 받는다 (오늘 처음이면 상한까지, 이미 받았으면 0). 받은 양을 돌려준다
+func claim_seed_run(amount: int) -> int:
+	if not seed_run_open_today():
+		return 0
+	var pay := clampi(amount, 0, SEED_RUN_CAP)
+	seeds += pay
+	seed_run_day = today()
+	_commit()
+	return pay
 
 
 func save_game() -> void:

@@ -7,30 +7,33 @@ script = ExtResource("1")
 id = "house_s04"
 display_name = "빨래하는 날"
 place_name = "인간의 집"
+map = "human_house"
+chapter = 2
 order = 12
-description = "샤워볼 두 개를 찾아라! 고양이가 침실과 화장실을 오가요"
+description = "욕조 위 머그컵과 샤워볼 두 개! 고양이가 침실과 화장실을 오가요"
 unlock_after = "house_s01"
-first_clear_reward = 120
-time_limit = 150.0
+first_clear_reward = 160
+time_limit = 160.0
 time_events = {
 10: "현관문 밖에서 발소리가 들려요…",
 30: "집사가 집 근처에 도착했어요!",
 60: "남은 시간 1분!"
 }
 required = {
+"mug": 1,
 "shower_puff": 2
 }
-bonus_value = 350
+bonus_value = 430
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{
-"item": "shower_puff",
+"item": "mug",
 "pos": Vector2(600, 298),
 "show": Vector2(604, 252)
 }, {
-"item": "sock",
-"pos": Vector2(240, 302),
-"show": Vector2(228, 252)
+"item": "shower_puff",
+"pos": Vector2(441, 452),
+"show": Vector2(441, 406)
 }]
 spots = [{
 "prop": "e_shoecab",
@@ -131,16 +134,16 @@ spots = [{
 }]
 hidden = [{
 "item": "shower_puff",
-"spots": ["bed_laundry", "bath_vanity", "k_counter", "e_shoecab"]
-}, {
-"item": "sock",
-"spots": ["bed_laundry", "e_shoecab", "k_counter", "bath_vanity"]
-}, {
-"item": "sock",
-"spots": ["bed_laundry", "e_shoecab", "k_counter", "bath_vanity"]
+"spots": ["bath_vanity", "bed_laundry"]
 }, {
 "item": "ring",
-"spots": ["bed_ns_l", "bed_ns_r", "st_desk", "bed_dresser"]
+"spots": ["bath_vanity", "bed_dresser", "bed_ns_l"]
+}, {
+"item": "sock",
+"spots": ["bed_laundry", "e_shoecab"]
+}, {
+"item": "coin",
+"spots": ["bed_ns_r", "e_shoecab"]
 }]
 notes = [{
 "name": "복도 콘솔 쪽지",
@@ -148,11 +151,11 @@ notes = [{
 "mark": Vector2(372, 616),
 "about": "shower_puff"
 }, {
-"name": "냉장고 메모",
-"pos": Vector2(1004, 918),
-"mark": Vector2(1013, 826),
+"name": "복도 액자 쪽지",
+"pos": Vector2(774, 650),
+"mark": Vector2(774, 606),
 "about": "ring"
 }]
 cat_patrol = [Vector2(300, 420), Vector2(240, 690), Vector2(720, 690), Vector2(690, 400)]
-cat_speed = 0.9
+cat_speed = 1.0
 open_rooms = ["entrance", "hall", "bedroom", "bathroom"]

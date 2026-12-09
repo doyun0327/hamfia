@@ -20,6 +20,10 @@ func setup(d: Dictionary) -> Note:
 	return self
 
 
+func localized_name() -> String:
+	return I18n.t("note.label", null, display_name)
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()

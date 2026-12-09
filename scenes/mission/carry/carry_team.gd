@@ -58,7 +58,7 @@ func carrier_count() -> int:
 
 
 func speed() -> float:
-	return loot.item.speed_for(carrier_count()) * _mission.carry_mult
+	return loot.item.speed_for(carrier_count()) * _mission.carry_mult * _mission.energy_mult()
 
 
 ## 남은 경로 길이 / 속도 (자동 운반만)
@@ -74,12 +74,12 @@ func progress() -> float:
 func status_text() -> String:
 	match phase:
 		Phase.PREP:
-			return "모이는 중"
+			return I18n.t("hud.gathering")
 		Phase.CARRY:
-			return "운반 중 %d%%" % int(progress() * 100.0) if mode == Mode.AUTO else "직접 운반 중"
+			return I18n.t("hud.carrying_pct", [int(progress() * 100.0)]) if mode == Mode.AUTO else I18n.t("hud.direct_carrying")
 		Phase.ARRIVED:
-			return "출입구 도착"
-	return "내려놓음"
+			return I18n.t("hud.arrived")
+	return I18n.t("hud.dropped")
 
 
 func update(delta: float, input_vec: Vector2) -> void:
@@ -124,7 +124,7 @@ func _begin_carry() -> void:
 	if mode == Mode.AUTO:
 		path = _mission.map.nav.find_path(loot.item.size_key(), loot.global_position, _mission.exit_target())
 		if path.is_empty():
-			_mission.toast("%s: 출입구까지 길이 막혔어요" % loot.item.display_name)
+			_mission.toast(I18n.t("mission.path_blocked_fmt", [loot.item.localized_name()]))
 			cancel()
 			return
 		path_total = NavGrid.path_length(path)
