@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _p13_bubble_wrap()
 	await _p14_seed_run()
 	_p15_mart_map()
+	await _p16_random_items()
 	print("")
 	if _fails.is_empty():
 		print("PHASE5 TEST: PASS")
@@ -459,3 +460,32 @@ func _campaign_stages() -> Array[StageData]:
 		if st.id not in ["house80_s00", "mart_s01"]:
 			out.append(st)
 	return out
+
+
+## P16 무작위 물건 (D70·D73): 필수 목표는 고정, "pool" 칸은 작전마다 같은 등급 안에서 다르게, 필수 물건은 또 안 나옴, 합계·추가 목표는 고정
+func _p16_random_items() -> void:
+	Profile.reset()
+	var st: StageData = load("res://data/stages/house80_s00.tres")
+	var runs: Array = []
+	for seed in [1, 2, 3]:
+		var m: Mission = MISSION.instantiate()
+		m.setup_campaign(st)
+		m.loot_seed = seed
+		m.cat_enabled = false
+		add_child(m)
+		await get_tree().physics_frame
+		_expect(m.loot_ids[0] == "dial_phone", "P16: required dial phone stays fixed")
+		var pooled := m.loot_ids.slice(1)
+		_expect(not pooled.has("dial_phone"), "P16: required item not repeated in random slots (%s)" % [pooled])
+		for i in range(1, st.loot.size()):
+			var want: String = st.loot[i]["pool"]
+			_expect(ItemPools.pool(1, want).has(m.loot_ids[i]), "P16: slot %d is a %s item (%s)" % [i, want, m.loot_ids[i]])
+		var total := 0
+		for id in m.loot_ids + m.hidden_ids:
+			total += m.item(id).value
+		_expect(total == 630 and m.stage.bonus_value == 540, "P16: tier values keep the stage total fixed (%d, goal %d)" % [total, m.stage.bonus_value])
+		runs.append(pooled)
+		m.queue_free()
+		await get_tree().process_frame
+	_expect(runs[0] != runs[1] or runs[1] != runs[2], "P16: random slots differ between runs")
+	print("[P16] random items: %s" % [runs[0]])

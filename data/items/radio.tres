@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/chapter1_1980s/items/radio.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "radio"
+display_name = "카세트 라디오"
+icon = ExtResource("2")
+value = 150
+min_carriers = 3
+max_carriers = 5
+base_speed = 26.0
+max_speed = 42.0
+size_class = 1

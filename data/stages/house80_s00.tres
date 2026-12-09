@@ -10,19 +10,144 @@ place_name = "1980년대 오래된 가정집"
 map = "house_1980"
 chapter = 1
 order = 0
-description = "새 챕터 1 시험 판: 가구 없는 빈 집이에요. 돌아다녀 보고 현관으로!"
+description = "다이얼 전화기는 꼭! 가구 위와 안의 물건은 할 때마다 바뀌어요"
 unlock_after = ""
 first_clear_reward = 0
 time_limit = 300.0
 time_events = {
 60: "남은 시간 1분!"
 }
-required = {}
-bonus_value = 0
+required = {
+"dial_phone": 1
+}
+bonus_value = 540
 max_participants = 10
-loot = []
-spots = []
-hidden = []
-notes = []
+loot = [{
+"item": "dial_phone",
+"pos": Vector2(420, 294),
+"show": Vector2(420, 246)
+}, {
+"pool": "S1",
+"pos": Vector2(420, 188),
+"show": Vector2(420, 104)
+}, {
+"pool": "S1",
+"pos": Vector2(81, 484),
+"show": Vector2(81, 360)
+}, {
+"pool": "S2",
+"pos": Vector2(175, 538),
+"show": Vector2(175, 506)
+}, {
+"pool": "S2",
+"pos": Vector2(81, 340),
+"show": Vector2(81, 272)
+}, {
+"pool": "M3",
+"pos": Vector2(200, 300),
+"show": Vector2(200, 300)
+}]
+spots = [{
+"prop": "f_wardrobe",
+"name": "자개장",
+"crew": 2,
+"time": 2.5,
+"front": Vector2(89, 188),
+"open": "jagae_wardrobe_open",
+"hint": "자개장 안 이불 사이에 넣어 뒀어."
+}, {
+"prop": "f_cabinet",
+"name": "나무 수납장",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(187, 188),
+"open": "wood_cabinet_open",
+"hint": "나무 수납장 아래 칸."
+}, {
+"prop": "f_vanity",
+"name": "경대",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(277, 188),
+"open": "vanity_open",
+"hint": "경대 서랍에 넣었어."
+}, {
+"prop": "f_tv",
+"name": "TV 받침장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(420, 188),
+"open": "tv_stand_open",
+"hint": "TV 밑 받침장 문 안에."
+}, {
+"prop": "f_bandaji",
+"name": "반닫이",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(81, 340),
+"open": "bandaji_open",
+"hint": "할머니 반닫이 뚜껑 밑에."
+}, {
+"prop": "f_display",
+"name": "장식장",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(81, 484),
+"open": "display_cabinet_open",
+"hint": "장식장 아래 문 안."
+}, {
+"prop": "f_drawers",
+"name": "서랍장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(175, 538),
+"open": "drawer_chest_open",
+"hint": "서랍장 가운데 칸이었던 것 같은데…"
+}, {
+"prop": "k_cupboard",
+"name": "찬장",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(621, 402),
+"open": "cupboard_open",
+"hint": "찬장 아래 문 안."
+}, {
+"prop": "k_fridge",
+"name": "냉장고",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(696, 402),
+"open": "fridge_open",
+"hint": "냉장고 안에 넣어 뒀지."
+}, {
+"prop": "k_sink",
+"name": "싱크대",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(631, 536),
+"open": "sink_open",
+"hint": "싱크대 밑 문 안에."
+}]
+hidden = [{
+"pool": "S1",
+"spots": ["f_drawers", "f_vanity", "f_tv", "k_sink"]
+}, {
+"pool": "S2",
+"spots": ["k_cupboard", "k_fridge"]
+}, {
+"pool": "M3",
+"spots": ["f_wardrobe", "f_cabinet", "f_display"]
+}]
+notes = [{
+"name": "벽 액자 쪽지",
+"pos": Vector2(499, 200),
+"mark": Vector2(499, 69),
+"about": "#2"
+}, {
+"name": "달력 메모",
+"pos": Vector2(188, 200),
+"mark": Vector2(188, 53),
+"about": "#0"
+}]
 cat_speed = 1.0
 open_rooms = []

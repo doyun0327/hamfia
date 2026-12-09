@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/chapter1_1980s/items/soup_bowl.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "soup_bowl"
+display_name = "국그릇"
+icon = ExtResource("2")
+value = 30
+min_carriers = 1
+max_carriers = 2
+base_speed = 42.0
+max_speed = 58.0
+size_class = 0

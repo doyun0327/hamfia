@@ -203,12 +203,55 @@ func item(id: String) -> ItemData:
 	return _items[id]
 
 
-func _spawn_loot() -> void:
+## 무작위 물건 (D70): 판의 loot/hidden 항목에 "pool": "S"/"M" 이 있으면 작전마다 챕터 목록에서 뽑는다.
+## 필수 목표는 "item" 으로 고정. 뽑힌 결과 (항목 순서대로 물건 ID)
+var loot_ids: Array[String] = []
+var hidden_ids: Array[String] = []
+var _pick_rng: RandomNumberGenerator
+var _picked := {}
+
+
+func _resolve_items() -> void:
+	_pick_rng = RandomNumberGenerator.new()
+	if loot_seed >= 0:
+		_pick_rng.seed = loot_seed + 101
+	else:
+		_pick_rng.randomize()
+	_picked.clear()
+	for id: String in stage.required:
+		_picked[id] = true   # 필수 물건은 무작위 칸에서 또 나오지 않게
+	loot_ids.clear()
+	hidden_ids.clear()
 	for d: Dictionary in stage.loot:
+		loot_ids.append(_item_id_of(d))
+	for h: Dictionary in stage.hidden:
+		hidden_ids.append(_item_id_of(h))
+
+
+func _item_id_of(d: Dictionary) -> String:
+	if d.has("item"):
+		return str(d["item"])
+	var pool := ItemPools.pool(stage.chapter, str(d.get("pool", "S")))
+	if pool.is_empty():
+		push_error("Mission: empty item pool %s for chapter %d" % [d.get("pool"), stage.chapter])
+		return "sock"
+	# 한 판 안에서는 겹치지 않게 (다 쓰면 다시 섞어서)
+	var left := pool.filter(func(x: String) -> bool: return not _picked.has(x))
+	if left.is_empty():
+		left = pool
+	var id: String = left[_pick_rng.randi_range(0, left.size() - 1)]
+	_picked[id] = true
+	return id
+
+
+func _spawn_loot() -> void:
+	_resolve_items()
+	for i in stage.loot.size():
+		var d: Dictionary = stage.loot[i]
 		if not map.is_open(d["pos"]):
 			continue   # 닫힌 방의 물건은 이번 작전에 없다
 		var show_pos: Vector2 = d.get("show", d["pos"])
-		_add_loot(item(d["item"]), d["pos"], show_pos, I18n.t("mission.on_furniture") if show_pos.distance_to(d["pos"]) > 1.0 else "")
+		_add_loot(item(loot_ids[i]), d["pos"], show_pos, I18n.t("mission.on_furniture") if show_pos.distance_to(d["pos"]) > 1.0 else "")
 	_hide_loot()
 	_spawn_notes()
 	if has_flashlight:
@@ -235,7 +278,8 @@ func _hide_loot() -> void:
 		rng.seed = loot_seed
 	else:
 		rng.randomize()
-	for h: Dictionary in stage.hidden:
+	for hi in stage.hidden.size():
+		var h: Dictionary = stage.hidden[hi]
 		var free: Array[SearchSpot] = []
 		for id: String in h["spots"]:
 			var sp := spot(id)
@@ -251,7 +295,7 @@ func _hide_loot() -> void:
 				crew_need += 1
 		if free.is_empty():
 			continue
-		free[rng.randi_range(0, free.size() - 1)].content = h["item"]
+		free[rng.randi_range(0, free.size() - 1)].content = hidden_ids[hi]
 
 
 ## 쪽지: 지금 판에서 그 물건을 숨긴 곳을 돌려 말한다
@@ -260,6 +304,9 @@ func _spawn_notes() -> void:
 		if not map.is_open(d["pos"]):
 			continue
 		var n := Note.new().setup(d)
+		# 무작위 숨긴 물건을 가리키는 쪽지: about = "#0" (hidden 항목 번호) → 이번에 뽑힌 물건
+		if n.about.begins_with("#"):
+			n.about = hidden_ids[int(n.about.substr(1))]
 		var sp := spot_with(n.about)
 		var it := item(n.about)
 		n.text = I18n.t("mission.note_body", [it.localized_name(), sp.localized_hint() if sp else I18n.t("note.somewhere")])
@@ -493,11 +540,11 @@ func bonus_item_plan() -> Array[ItemData]:
 	var req_left := {}
 	for id: String in stage.required:
 		req_left[id] = int(stage.required[id])
-	var sources: Array = []
-	sources.append_array(stage.loot)
-	sources.append_array(stage.hidden)
-	for d: Dictionary in sources:
-		var it := item(str(d["item"]))
+	var sources: Array[String] = []
+	sources.append_array(loot_ids)
+	sources.append_array(hidden_ids)
+	for id in sources:
+		var it := item(id)
 		var left: int = int(req_left.get(it.id, 0))
 		if left > 0:
 			req_left[it.id] = left - 1

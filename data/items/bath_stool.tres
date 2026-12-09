@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/chapter1_1980s/items/bath_stool.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "bath_stool"
+display_name = "목욕탕 의자"
+icon = ExtResource("2")
+value = 60
+min_carriers = 2
+max_carriers = 4
+base_speed = 30.0
+max_speed = 48.0
+size_class = 0

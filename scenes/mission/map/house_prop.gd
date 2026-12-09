@@ -27,8 +27,11 @@ func setup(o: Dictionary, tex: Texture2D) -> HouseProp:
 	return self
 
 
-## 뒤질 곳이 열리면 같은 크기의 열린 그림으로 바꾸고 살짝 흔든다
+## 뒤질 곳이 열리면 열린 그림으로 바꾸고 살짝 흔든다 (넓은 열린 그림은 가운데 맞춤)
 func set_open_texture(tex: Texture2D) -> void:
+	# 열린 문짝이 양옆으로 나와 그림이 넓어지면 가운데를 맞춘다 (1980년대 가구)
+	if _sprite.texture and tex.get_width() != _sprite.texture.get_width():
+		_sprite.position.x -= (tex.get_width() - _sprite.texture.get_width()) / 2.0
 	_sprite.texture = tex
 	var tw := create_tween()
 	tw.tween_property(_sprite, "position:x", _sprite.position.x + 1.0, 0.05)

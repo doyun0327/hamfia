@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/chapter1_1980s/items/crt_tv.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "crt_tv"
+display_name = "브라운관 TV"
+icon = ExtResource("2")
+value = 300
+min_carriers = 5
+max_carriers = 8
+base_speed = 22.0
+max_speed = 38.0
+size_class = 1

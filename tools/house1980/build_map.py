@@ -1,4 +1,4 @@
-"""1980년대 오래된 가정집 (새 챕터 1) — 빈 집 맵 (바닥·벽 타일만, 가구 없음).
+"""1980년대 오래된 가정집 (새 챕터 1) 맵: 바닥·벽 타일 + 사용자 가구 그림 배치 (tools/house1980/furniture.py).
 
 방 배치는 원룸(assets/chapter1_oneroom/map/map.json, 26×19칸)과 같은 크기·자리, 구역 3개:
   거실 겸 안방(main) · 주방(kitchen, 현관문이 있는 쪽) · 화장실(bath)
@@ -15,6 +15,27 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "mart"))
 import art as A  # noqa: E402  (rect, put, img, hexc 도우미)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import furniture as F  # noqa: E402
+
+# (id, 가구 그림, x, y) — 그림 왼쪽 위 (px). id 가 f_/k_ 로 시작하면 뒤질 수 있는 가구 (판의 spots)
+PLACE = [
+    # 거실 겸 안방 — 인간의 집처럼 묶어서: 왼쪽은 안방(윗벽 자개장·이불장·경대, 왼쪽 벽 이부자리·반닫이·장식장),
+    # 오른쪽은 거실(윗벽 TV 받침장 → 그 아래 러그·밥상·방석 → 러그 아래 TV 를 보는 소파)
+    ("f_wardrobe", "jagae_wardrobe", 40, 34), ("f_cabinet", "wood_cabinet", 142, 70), ("w_calendar", "calendar", 172, 32),
+    ("f_vanity", "vanity", 238, 62),
+    ("w_clock", "wall_clock", 330, 50), ("f_tv", "tv_stand", 369, 94), ("w_frame", "wall_frame", 478, 52),
+    ("d_plant", "plant", 480, 116),
+    ("d_bedding", "bedding", 40, 190), ("f_bandaji", "bandaji", 36, 262), ("f_display", "display_cabinet", 40, 350),
+    ("f_drawers", "drawer_chest", 130, 496), ("d_fan", "fan", 240, 512),
+    ("r_rug", "rug_floral", 316, 196), ("d_lowtable", "low_table", 381, 236),
+    ("r_cushion1", "cushion_red", 340, 250), ("r_cushion2", "cushion_blue", 468, 250), ("r_cushion3", "cushion_red", 404, 282),
+    ("d_sofa", "sofa_back", 349, 334),
+    # 주방: 윗벽 찬장·냉장고, 아랫벽 싱크대 (현관·화장실 통로는 비움)
+    ("k_cupboard", "cupboard", 580, 272), ("k_fridge", "fridge", 666, 278), ("k_sink", "sink", 580, 496),
+    # 화장실: 윗벽에 욕조, 세면대, 변기
+    ("b_tub", "bathtub", 580, 100), ("b_basin", "washbasin", 714, 110), ("b_toilet", "toilet", 752, 108),
+]
 
 SRC = ROOT / "assets" / "chapter1_oneroom" / "map" / "map.json"
 OUT = ROOT / "assets" / "chapter1_1980s" / "map"
@@ -162,7 +183,6 @@ def main():
     sheet.save(OUT / "tileset.png")
     (OUT / "props").mkdir(exist_ok=True)
     front_door().save(OUT / "props" / "front_door.png")
-    Image.new("RGBA", (MW * TS, MH * TS), (0, 0, 0, 0)).save(OUT / "shadows.png")
 
     # 타일 층: 인간의 집과 같은 규칙 (방 이름 대신 구역 테마)
     g = [["#"] * MW for _ in range(MH)]
@@ -211,6 +231,38 @@ def main():
         walls[fd[1]][x] = -1
         coll[fd[1]][x] = 1
 
+    info = F.build()
+    objects = []
+    for oid, name, x, y in PLACE:
+        p = info[name]
+        w, h = p["w"], p["h"]
+        base = y + h - 2
+        wall_obj = p["kind"] == "wall"
+        tx, ty = min(MW - 1, (x + w // 2) // TS), min(MH - 1, base // TS)
+        room = g[ty][tx] if g[ty][tx] != "#" else "main"
+        objects.append({
+            "id": oid, "sprite": f"props/{name}.png", "x": x, "y": y, "w": w, "h": h,
+            "layer": "wall_decor" if wall_obj else ("rugs" if p["kind"] == "rug" else "objects"), "kind": p["kind"], "sort_y": base,
+            "collision": [] if (wall_obj or p["kind"] == "rug") else [[x + 2, y + h - p["coll_h"] - 2, w - 4, p["coll_h"]]],
+            "walk_under": False, "room": room,
+        })
+    objects.append({"id": "front_door", "sprite": "props/front_door.png", "x": fd[0] * TS, "y": fd[1] * TS,
+                    "w": 64, "h": 32, "layer": "wall_decor", "kind": "wall", "sort_y": fd[1] * TS + 32,
+                    "collision": [], "room": "kitchen"})
+    # 가구 그림자 (아래쪽 절반 실루엣을 (+4, +3), 원룸·마트와 같은 규칙)
+    sh = Image.new("RGBA", (MW * TS, MH * TS), (0, 0, 0, 0))
+    sp = sh.load()
+    for o in objects:
+        if o["kind"] != "furniture":
+            continue
+        im = Image.open(OUT / o["sprite"]).convert("RGBA")
+        ip = im.load()
+        for yy in range(im.size[1] // 2, im.size[1]):
+            for xx in range(im.size[0]):
+                X, Y = o["x"] + 4 + xx, o["y"] + 3 + yy
+                if ip[xx, yy][3] and 0 <= X < MW * TS and 0 <= Y < MH * TS:
+                    sp[X, Y] = (40, 24, 18, 70)
+    sh.save(OUT / "shadows.png")
     data = {
         "name": "house_1980", "label": "1980년대 오래된 가정집 (Chapter 1, 빈 집)",
         "asset_dir": "res://assets/chapter1_1980s/map/",
@@ -227,9 +279,7 @@ def main():
         "exit_rect": src.get("exit_rect", [112, 1064, 96, 84]), "spawn": src.get("spawn", [160, 1040]),
         "hide_spots": src.get("hide_spots", []), "patrol": src.get("patrol", []),
         "draw_order": ["floor", "walls", "wall_decor", "rugs", "shadows", "objects(sort_y)"],
-        "objects": [{"id": "front_door", "sprite": "props/front_door.png", "x": fd[0] * TS, "y": fd[1] * TS,
-                     "w": 64, "h": 32, "layer": "wall_decor", "kind": "wall", "sort_y": fd[1] * TS + 32,
-                     "collision": [], "room": "kitchen"}],
+        "objects": objects,
     }
     (OUT / "map.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("house_1980 empty map:", MW, "x", MH, "tiles", count)
