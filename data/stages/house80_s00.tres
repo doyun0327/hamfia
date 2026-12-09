@@ -24,24 +24,24 @@ bonus_value = 540
 max_participants = 10
 loot = [{
 "item": "dial_phone",
-"pos": Vector2(420, 294),
-"show": Vector2(420, 246)
+"pos": Vector2(430, 294),
+"show": Vector2(430, 246)
 }, {
 "pool": "S1",
-"pos": Vector2(420, 188),
-"show": Vector2(420, 104)
+"pos": Vector2(411, 188),
+"show": Vector2(411, 104)
 }, {
 "pool": "S1",
-"pos": Vector2(81, 484),
-"show": Vector2(81, 360)
+"pos": Vector2(381, 536),
+"show": Vector2(381, 466)
 }, {
 "pool": "S2",
-"pos": Vector2(175, 538),
-"show": Vector2(175, 506)
+"pos": Vector2(85, 538),
+"show": Vector2(85, 506)
 }, {
 "pool": "S2",
-"pos": Vector2(81, 340),
-"show": Vector2(81, 272)
+"pos": Vector2(81, 404),
+"show": Vector2(81, 336)
 }, {
 "pool": "M3",
 "pos": Vector2(200, 300),
@@ -68,7 +68,7 @@ spots = [{
 "name": "경대",
 "crew": 1,
 "time": 1.5,
-"front": Vector2(277, 188),
+"front": Vector2(75, 316),
 "open": "vanity_open",
 "hint": "경대 서랍에 넣었어."
 }, {
@@ -76,7 +76,7 @@ spots = [{
 "name": "TV 받침장",
 "crew": 1,
 "time": 1.5,
-"front": Vector2(420, 188),
+"front": Vector2(411, 188),
 "open": "tv_stand_open",
 "hint": "TV 밑 받침장 문 안에."
 }, {
@@ -84,7 +84,7 @@ spots = [{
 "name": "반닫이",
 "crew": 2,
 "time": 2.0,
-"front": Vector2(81, 340),
+"front": Vector2(81, 404),
 "open": "bandaji_open",
 "hint": "할머니 반닫이 뚜껑 밑에."
 }, {
@@ -92,7 +92,7 @@ spots = [{
 "name": "장식장",
 "crew": 2,
 "time": 2.0,
-"front": Vector2(81, 484),
+"front": Vector2(381, 536),
 "open": "display_cabinet_open",
 "hint": "장식장 아래 문 안."
 }, {
@@ -100,7 +100,7 @@ spots = [{
 "name": "서랍장",
 "crew": 1,
 "time": 1.5,
-"front": Vector2(175, 538),
+"front": Vector2(85, 538),
 "open": "drawer_chest_open",
 "hint": "서랍장 가운데 칸이었던 것 같은데…"
 }, {
@@ -140,8 +140,8 @@ hidden = [{
 }]
 notes = [{
 "name": "벽 액자 쪽지",
-"pos": Vector2(499, 200),
-"mark": Vector2(499, 69),
+"pos": Vector2(491, 200),
+"mark": Vector2(491, 69),
 "about": "#2"
 }, {
 "name": "달력 메모",

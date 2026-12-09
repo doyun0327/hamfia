@@ -50,23 +50,62 @@ def top(oid):
 V = lambda p: "Vector2(%d, %d)" % p
 
 
+# 판 가구가 편집기에서 지워졌을 때 그 가구에 있던 물건을 둘 바닥 자리 (출구까지 길이 있는 곳)
+FALLBACK = [(200, 420), (450, 450), (430, 186), (120, 330), (700, 440), (250, 300)]
+
+
+def entry(pairs):
+    """판 파일(.tres)의 딕셔너리 한 칸: 값은 이미 문자열로 만든 것 ("..." 또는 Vector2(...))"""
+    return "{" + chr(10) + ("," + chr(10)).join('"%s": %s' % kv for kv in pairs) + chr(10) + "}"
+
+
+Q = lambda v: '"%s"' % v
+
+
 def main():
+    present = set(OBJ)
+    spots_ok = {k: v for k, v in SPOTS.items() if k in present}
+    orphans = []                       # 가구가 없어져 바닥으로 옮길 물건 ("item:id" 또는 등급)
     loot = []
     for oid, what in ON_TOP:
+        if oid not in present:
+            orphans.append(what)
+            continue
         key, val = ("item", what[5:]) if what.startswith("item:") else ("pool", what)
-        loot.append('{\n"%s": "%s",\n"pos": %s,\n"show": %s\n}' % (key, val, V(front(oid)), V(top(oid))))
-    for pos, tier in FLOOR:
-        loot.append('{\n"pool": "%s",\n"pos": %s,\n"show": %s\n}' % (tier, V(pos), V(pos)))
-    spots = ['{\n"prop": "%s",\n"name": "%s",\n"crew": %d,\n"time": %.1f,\n"front": %s,\n"open": "%s",\n"hint": "%s"\n}'
-             % (oid, n, c, t, V(front(oid)), op, h) for oid, (n, c, t, op, h) in SPOTS.items()]
-    hidden = ['{\n"pool": "%s",\n"spots": [%s]\n}' % (t, ", ".join('"%s"' % x for x in sp)) for t, sp in HIDDEN]
+        loot.append(entry([(key, Q(val)), ("pos", V(front(oid))), ("show", V(top(oid)))]))
+    floor = list(FLOOR)
+    hidden, remap = [], {}
+    for i, (t, sp) in enumerate(HIDDEN):
+        sp = [x for x in sp if x in spots_ok]
+        if not sp:
+            orphans.append(t)
+            continue
+        remap[i] = len(hidden)
+        hidden.append(entry([("pool", Q(t)), ("spots", "[" + ", ".join(Q(x) for x in sp) + "]")]))
+    taken = {p for p, _ in floor}
+    free = [p for p in FALLBACK if p not in taken]
+    for what in orphans:
+        floor.append((free.pop(0), what))
+    for pos, what in floor:
+        key, val = ("item", what[5:]) if what.startswith("item:") else ("pool", what)
+        loot.append(entry([(key, Q(val)), ("pos", V(pos)), ("show", V(pos))]))
+    spots = [entry([("prop", Q(oid)), ("name", Q(n)), ("crew", str(c)), ("time", "%.1f" % t), ("front", V(front(oid))),
+                    ("open", Q(op)), ("hint", Q(h))]) for oid, (n, c, t, op, h) in spots_ok.items()]
     notes = []
     for name, oid, about in NOTES:
+        idx = int(about[1:]) if about.startswith("#") else None
+        if oid not in present or (idx is not None and idx not in remap):
+            continue
+        if idx is not None:
+            about = "#%d" % remap[idx]
         o = OBJ[oid]
-        notes.append('{\n"name": "%s",\n"pos": %s,\n"mark": %s,\n"about": "%s"\n}' % (name, V((o["x"] + o["w"] // 2, 200)), V((o["x"] + o["w"] // 2, o["y"] + o["h"] // 2)), about))
+        notes.append(entry([("name", Q(name)), ("pos", V((o["x"] + o["w"] // 2, 200))),
+                            ("mark", V((o["x"] + o["w"] // 2, o["y"] + o["h"] // 2))), ("about", Q(about))]))
+    if orphans:
+        print("가구가 없어져 바닥으로 옮긴 물건:", orphans)
     s = STAGE.read_text(encoding="utf-8")
     for key, items in (("loot", loot), ("spots", spots), ("hidden", hidden), ("notes", notes)):
-        s = re.sub(r"^%s = \[.*?^\}\]$" % key, key + " = [" + ", ".join(items) + "]", s, flags=re.M | re.S)
+        s = re.sub(r"^%s = \[(?:\]|.*?^\}\])$" % key, key + " = [" + ", ".join(items) + "]", s, flags=re.M | re.S)
     STAGE.write_text(s, encoding="utf-8")
     print("stage updated:", len(loot), "loot,", len(spots), "spots,", len(hidden), "hidden")
 

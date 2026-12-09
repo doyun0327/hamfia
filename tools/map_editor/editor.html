@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가구 배치 편집기</title>
+<style>
+  :root { --bg:#1d1a1f; --panel:#2a2530; --line:#3d3644; --text:#eee6dc; --dim:#a99f95; --accent:#f0b44c; --bad:#ff5a4e; --ok:#6fd08a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 system-ui, "Malgun Gothic", sans-serif; display:grid;
+         grid-template-columns:230px 1fr 250px; grid-template-rows:auto 1fr; height:100vh; }
+  header { grid-column:1/4; display:flex; gap:8px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0 12px 0 0; }
+  button { background:#3a3340; color:var(--text); border:1px solid #514858; border-radius:6px; padding:6px 10px; cursor:pointer; font:inherit; }
+  button:hover { background:#4a4252; }
+  button.primary { background:var(--accent); color:#2a1c08; border-color:#c98e2c; font-weight:700; }
+  button:disabled { opacity:.5; cursor:wait; }
+  label.chk { display:flex; gap:4px; align-items:center; color:var(--dim); }
+  #palette { overflow:auto; padding:8px; background:var(--panel); border-right:1px solid var(--line); }
+  #palette h3 { margin:10px 4px 6px; font-size:12px; color:var(--dim); font-weight:600; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .tile { background:#352f3b; border:1px solid var(--line); border-radius:6px; padding:4px; cursor:pointer; text-align:center; }
+  .tile:hover { border-color:var(--accent); }
+  .tile .img { height:64px; display:flex; align-items:center; justify-content:center; }
+  .tile img { max-width:96px; max-height:62px; image-rendering:pixelated; }
+  .tile span { display:block; font-size:11px; color:var(--dim); word-break:break-all; }
+  #stage { overflow:auto; position:relative; background:#121014; }
+  canvas { display:block; image-rendering:pixelated; margin:12px; cursor:default; }
+  #side { background:var(--panel); border-left:1px solid var(--line); padding:10px; overflow:auto; }
+  #side h3 { margin:4px 0 8px; font-size:13px; }
+  .row { display:flex; gap:6px; align-items:center; margin:6px 0; }
+  .row label { width:46px; color:var(--dim); }
+  .row input { flex:1; min-width:0; background:#1d1a1f; color:var(--text); border:1px solid var(--line); border-radius:4px; padding:4px 6px; font:inherit; }
+  .hint { color:var(--dim); font-size:12px; }
+  .tag { display:inline-block; padding:1px 6px; border-radius:10px; font-size:11px; background:#3a3340; margin-right:4px; }
+  .tag.req { background:#5a3d18; color:#ffd58a; }
+  #log { white-space:pre-wrap; font:11px/1.35 ui-monospace, Consolas, monospace; background:#151217; border:1px solid var(--line);
+         border-radius:6px; padding:6px; max-height:260px; overflow:auto; margin-top:8px; }
+  #status { margin-left:auto; color:var(--dim); }
+  #status.ok { color:var(--ok); } #status.bad { color:var(--bad); }
+  kbd { background:#3a3340; border:1px solid #514858; border-radius:3px; padding:0 4px; font-size:11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>1980년대 집 · 가구 배치</h1>
+  <button class="primary" id="save">맵에 반영</button>
+  <button id="probe">경로 검사</button>
+  <button id="undo">되돌리기</button>
+  <button id="reload">저장된 배치 다시 불러오기</button>
+  <label class="chk"><input type="checkbox" id="showColl" checked> 충돌 상자</label>
+  <label class="chk"><input type="checkbox" id="showGrid"> 32px 칸</label>
+  <label class="chk"><input type="checkbox" id="snap"> 4px 맞춤</label>
+  <label class="chk">확대 <select id="zoom"><option>1</option><option selected>2</option><option>3</option></select></label>
+  <span id="status">불러오는 중…</span>
+</header>
+<aside id="palette"></aside>
+<main id="stage"><canvas id="cv"></canvas></main>
+<aside id="side">
+  <div id="sel"></div>
+  <div class="hint" style="margin-top:14px">
+    왼쪽 그림을 누르면 화면 가운데에 놓여요. 끌어서 옮기고,<br>
+    <kbd>←↑→↓</kbd> 1px · <kbd>Shift</kbd>+방향키 8px<br>
+    <kbd>Delete</kbd> 지우기 · <kbd>Ctrl</kbd>+<kbd>D</kbd> 복제 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기<br><br>
+    <span class="tag req">판 가구</span> 뒤질 곳·쪽지·물건 자리에 쓰이는 가구. 지워도 되고, 그 물건은 바닥으로 옮겨져요.<br>
+    빨간 상자 = 벽이나 다른 가구와 겹침.<br>
+    초록 점선 = 출구, 노란 칸 = 방 사이 문 (막지 마세요).<br><br>
+    [맵에 반영] → 배치 저장 + 맵·판 다시 만들기 + Godot 가져오기 (20초쯤). 그다음 게임을 다시 켜면 보여요.
+  </div>
+  <div id="log"></div>
+</aside>
+<script>
+const KIND_LABEL = { furniture: "가구", decor: "가구 위 소품", rug: "깔개", wall: "벽 장식" };
+const PREFIX = { furniture: "d_", decor: "d_", rug: "r_", wall: "w_" };
+const CHAPTER_LABEL = { mine: "내가 만든 가구", chapter1_1980s: "1980년대 집 (Claude 그림)", chapter2_house: "인간의 집", chapter3_mart: "마트" };
+let S = null, layout = [], sel = null, history = [], imgs = {}, alpha = {}, bg = new Image(), Z = 2;
+const cv = document.getElementById("cv"), cx = cv.getContext("2d");
+const $ = (id) => document.getElementById(id);
+
+function status(t, cls = "") { const s = $("status"); s.textContent = t; s.className = cls; }
+function log(t) { $("log").textContent = t; }
+function push() { history.push(JSON.stringify(layout)); if (history.length > 200) history.shift(); }
+
+async function load() {
+  S = await (await fetch("/api/state")).json();
+  layout = S.layout; sel = null; history = [];
+  bg = new Image(); bg.src = "/bg.png?" + Date.now();
+  await new Promise(r => bg.onload = r);
+  await Promise.all(Object.keys(S.props).map(n => new Promise(r => {
+    const im = new Image(); im.onload = () => {
+      imgs[n] = im;
+      const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0); alpha[n] = g.getImageData(0, 0, im.width, im.height).data; r();
+    }; im.onerror = r; im.src = S.props[n].url + "?" + Date.now();
+  })));
+  palette(); resize(); draw(); side();
+  status("불러옴 · 가구 " + layout.length + "개");
+}
+
+function palette() {
+  const p = $("palette"); p.innerHTML = "";
+  const top = document.createElement("div");
+  top.innerHTML = `<input id="q" placeholder="그림 이름 찾기" style="width:100%;padding:5px 7px;background:#1d1a1f;color:var(--text);border:1px solid var(--line);border-radius:4px">
+    <select id="chap" style="width:100%;margin-top:6px;padding:4px;background:#1d1a1f;color:var(--text);border:1px solid var(--line);border-radius:4px">
+    <option value="">모든 챕터</option>${Object.entries(CHAPTER_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>`;
+  p.appendChild(top);
+  const list = document.createElement("div"); p.appendChild(list);
+  const fill = () => { list.innerHTML = ""; fillPalette(list, $("q").value.trim().toLowerCase(), $("chap").value); };
+  $("q").oninput = fill; $("chap").onchange = fill; fill();
+}
+function fillPalette(p, q, chap) {
+  for (const [ck, cl] of Object.entries(CHAPTER_LABEL)) for (const kind of ["furniture", "decor", "wall", "rug"]) {
+    if (chap && chap !== ck) continue;
+    const names = Object.keys(S.props).filter(n => S.props[n].chapter === ck && S.props[n].kind === kind && (!q || n.toLowerCase().includes(q)));
+    if (!names.length) continue;
+    const h = document.createElement("h3"); h.textContent = cl + " · " + KIND_LABEL[kind] + " (" + names.length + ")"; p.appendChild(h);
+    const g = document.createElement("div"); g.className = "grid"; p.appendChild(g);
+    for (const n of names) {
+      const t = document.createElement("div"); t.className = "tile"; t.title = n + "  " + S.props[n].w + "×" + S.props[n].h + (S.props[n].open ? "  (열림 그림 있음)" : "");
+      t.innerHTML = `<div class="img"><img src="${S.props[n].url}"></div><span>${n.split("/").pop()}</span>`;
+      t.onclick = () => add(n); g.appendChild(t);
+    }
+  }
+}
+
+function resize() { cv.width = S.width * S.ts * Z; cv.height = S.height * S.ts * Z; cx.imageSmoothingEnabled = false; }
+const P = (n) => S.props[n];
+function colls(o) { const p = P(o.sprite); if (p.kind !== "furniture") return []; return p.coll.map(c => [o.x + c[0], o.y + c[1], c[2], c[3]]); }
+function hits(a, b) { return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]; }
+function badColl(o) {
+  for (const c of colls(o)) {
+  for (let ty = Math.floor(c[1] / S.ts); ty <= Math.floor((c[1] + c[3] - 1) / S.ts); ty++)
+    for (let tx = Math.floor(c[0] / S.ts); tx <= Math.floor((c[0] + c[2] - 1) / S.ts); tx++)
+      if (!S.coll[ty] || S.coll[ty][tx] !== 0) return true;
+  if (layout.some(q => q !== o && colls(q).some(d => hits(c, d)))) return true;
+  }
+  return false;
+}
+function order() {
+  const rank = { wall: 0, rug: 1, furniture: 2, decor: 2 };
+  const key = o => { const p = P(o.sprite); if (p.kind !== "decor") return o.y + p.h; const fx = o.x + p.w / 2, fy = o.y + p.h - 2;
+    const host = layout.filter(q => P(q.sprite).kind === "furniture" && q.x <= fx && fx < q.x + P(q.sprite).w && q.y <= fy && fy < q.y + P(q.sprite).h);
+    return host.length ? Math.max(...host.map(q => q.y + P(q.sprite).h)) + 0.01 : o.y + p.h; };
+  return [...layout].sort((a, b) => rank[P(a.sprite).kind] - rank[P(b.sprite).kind] || key(a) - key(b));
+}
+
+function draw() {
+  cx.setTransform(Z, 0, 0, Z, 0, 0);
+  cx.clearRect(0, 0, cv.width, cv.height);
+  cx.drawImage(bg, 0, 0);
+  for (const o of order()) if (imgs[o.sprite]) cx.drawImage(imgs[o.sprite], o.x, o.y);
+  cx.lineWidth = 1 / Z;
+  if ($("showGrid").checked) {
+    cx.strokeStyle = "rgba(255,255,255,.12)";
+    for (let x = 0; x <= S.width; x++) { cx.beginPath(); cx.moveTo(x * S.ts, 0); cx.lineTo(x * S.ts, S.height * S.ts); cx.stroke(); }
+    for (let y = 0; y <= S.height; y++) { cx.beginPath(); cx.moveTo(0, y * S.ts); cx.lineTo(S.width * S.ts, y * S.ts); cx.stroke(); }
+  }
+  cx.setLineDash([3 / Z * 2, 3 / Z * 2]); cx.strokeStyle = "#6fd08a"; cx.strokeRect(...S.exit); cx.setLineDash([]);
+  cx.fillStyle = "rgba(240,200,60,.18)";
+  for (const d of S.doors) cx.fillRect(d[0] * S.ts, d[1] * S.ts, (d[2] - d[0] + 1) * S.ts, (d[3] - d[1] + 1) * S.ts);
+  if ($("showColl").checked) for (const o of layout) for (const c of colls(o)) {
+    const bad = badColl(o);
+    cx.fillStyle = bad ? "rgba(255,70,60,.35)" : "rgba(80,160,255,.22)"; cx.fillRect(...c);
+    cx.strokeStyle = bad ? "#ff5a4e" : "rgba(120,190,255,.8)"; cx.strokeRect(...c);
+  }
+  if (sel) {
+    const p = P(sel.sprite); cx.strokeStyle = "#f0b44c"; cx.lineWidth = 2 / Z; cx.strokeRect(sel.x - 1, sel.y - 1, p.w + 2, p.h + 2);
+  }
+  const nb = layout.filter(badColl).length;
+  if (nb) status("겹친 가구 " + nb + "개 (빨간 상자)", "bad");
+}
+
+function side() {
+  const el = $("sel");
+  if (!sel) { el.innerHTML = '<h3>선택 없음</h3><div class="hint">맵에서 가구를 눌러 고르세요.</div>'; return; }
+  const p = P(sel.sprite), req = S.required.includes(sel.id);
+  el.innerHTML = `<h3>${sel.sprite.split("/").pop()}</h3><div class="hint">${CHAPTER_LABEL[p.chapter] || ""}</div>
+    <div>${req ? '<span class="tag req">판 가구</span>' : ""}<span class="tag">${KIND_LABEL[p.kind]}</span>${p.open ? '<span class="tag">열림 그림</span>' : ""}<span class="tag">${p.w}×${p.h}</span></div>
+    <div class="row"><label>id</label><input id="fid" value="${sel.id}" ${req ? "disabled" : ""}></div>${req ? '<div class="hint">뒤질 곳·물건 자리에 쓰이는 가구예요. 지우면 여기 있던 물건은 바닥으로 옮겨져요.</div>' : ""}
+    <div class="row"><label>x</label><input id="fx" type="number" value="${sel.x}"></div>
+    <div class="row"><label>y</label><input id="fy" type="number" value="${sel.y}"></div>
+    <div class="row"><button id="dup">복제</button><button id="del">지우기</button></div>`;
+  $("fx").onchange = e => { push(); sel.x = +e.target.value | 0; draw(); };
+  $("fy").onchange = e => { push(); sel.y = +e.target.value | 0; draw(); };
+  const fid = $("fid"); if (!req) fid.onchange = e => {
+    const v = e.target.value.trim().replace(/[^a-z0-9_]/gi, "_");
+    if (!v || layout.some(o => o !== sel && o.id === v)) { e.target.value = sel.id; return status("그 id 는 쓸 수 없어요", "bad"); }
+    push(); sel.id = v; draw();
+  };
+  $("dup").onclick = dup; $("del").onclick = del;
+}
+
+function newId(sprite) {
+  const base = PREFIX[P(sprite).kind] + sprite.split("/").pop().replace(/_/g, "");
+  let i = 1; while (layout.some(o => o.id === base + i)) i++; return base + i;
+}
+function add(n) {
+  push();
+  const st = $("stage"), p = P(n);
+  const x = Math.round((st.scrollLeft + st.clientWidth / 2) / Z - p.w / 2), y = Math.round((st.scrollTop + st.clientHeight / 2) / Z - p.h / 2);
+  sel = { id: newId(n), sprite: n, x: Math.max(0, x), y: Math.max(0, y) };
+  layout.push(sel); draw(); side(); status("놓음: " + sel.id);
+}
+function dup() { if (!sel) return; push(); const o = { ...sel, id: newId(sel.sprite), x: sel.x + 12, y: sel.y + 12 }; layout.push(o); sel = o; draw(); side(); }
+function del() {
+  if (!sel) return;
+  if (S.required.includes(sel.id)) status(sel.id + " 지움 · 여기 있던 물건은 저장할 때 바닥으로 옮겨요");
+  push(); layout = layout.filter(o => o !== sel); sel = null; draw(); side();
+}
+
+function pick(px, py) {
+  const list = order().reverse();
+  for (const o of list) {
+    const p = P(o.sprite), lx = px - o.x, ly = py - o.y;
+    if (lx < 0 || ly < 0 || lx >= p.w || ly >= p.h) continue;
+    if (alpha[o.sprite][(ly * p.w + lx) * 4 + 3] > 0) return o;
+  }
+  return null;
+}
+let drag = null;
+cv.addEventListener("mousedown", e => {
+  const r = cv.getBoundingClientRect(), px = Math.floor((e.clientX - r.left) / Z), py = Math.floor((e.clientY - r.top) / Z);
+  sel = pick(px, py);
+  if (sel) { push(); drag = { dx: px - sel.x, dy: py - sel.y, moved: false }; cv.style.cursor = "grabbing"; }
+  draw(); side();
+});
+window.addEventListener("mousemove", e => {
+  if (!drag || !sel) return;
+  const r = cv.getBoundingClientRect(), px = Math.floor((e.clientX - r.left) / Z), py = Math.floor((e.clientY - r.top) / Z);
+  let x = px - drag.dx, y = py - drag.dy;
+  if ($("snap").checked) { x = Math.round(x / 4) * 4; y = Math.round(y / 4) * 4; }
+  if (x !== sel.x || y !== sel.y) { sel.x = x; sel.y = y; drag.moved = true; draw(); }
+});
+window.addEventListener("mouseup", () => {
+  if (drag && !drag.moved) history.pop();
+  if (drag) side();
+  drag = null; cv.style.cursor = "default";
+});
+window.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); return undo(); }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); return dup(); }
+  if (!sel) return;
+  const step = e.shiftKey ? 8 : 1, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+  if (mv) { e.preventDefault(); push(); sel.x += mv[0]; sel.y += mv[1]; draw(); side(); }
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); }
+});
+function undo() {
+  if (!history.length) return status("되돌릴 것이 없어요");
+  const id = sel && sel.id; layout = JSON.parse(history.pop()); sel = layout.find(o => o.id === id) || null; draw(); side();
+}
+
+async function post(url, body, busyText) {
+  for (const b of document.querySelectorAll("header button")) b.disabled = true;
+  status(busyText);
+  try { return await (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })).json(); }
+  catch (err) { return { ok: false, log: String(err) }; }
+  finally { for (const b of document.querySelectorAll("header button")) b.disabled = false; }
+}
+$("save").onclick = async () => {
+  const r = await post("/api/save", { layout }, "맵에 반영하는 중… (20초쯤)");
+  log(r.log); status(r.ok ? "맵에 반영했어요 · 이제 [경로 검사] 를 눌러 보세요" : "반영 못 함", r.ok ? "ok" : "bad");
+  if (r.ok) { bg = new Image(); bg.src = "/bg.png?" + Date.now(); bg.onload = draw; }
+};
+$("probe").onclick = async () => {
+  const r = await post("/api/probe", {}, "경로 검사 중… (Godot 로 판 5번 열기)");
+  log(r.log); status(r.ok ? "경로 검사 통과 · 모든 물건이 출구까지 갈 수 있어요" : "막힌 곳이 있어요 (아래 기록)", r.ok ? "ok" : "bad");
+};
+$("undo").onclick = undo;
+$("reload").onclick = () => { if (confirm("저장 안 한 변경은 사라져요. 다시 불러올까요?")) load(); };
+for (const id of ["showColl", "showGrid"]) $(id).onchange = draw;
+$("zoom").onchange = e => { Z = +e.target.value; resize(); draw(); };
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+[
+ {
+  "id": "f_wardrobe",
+  "sprite": "jagae_wardrobe",
+  "x": 40,
+  "y": 34
+ },
+ {
+  "id": "f_cabinet",
+  "sprite": "wood_cabinet",
+  "x": 142,
+  "y": 70
+ },
+ {
+  "id": "w_calendar",
+  "sprite": "calendar",
+  "x": 172,
+  "y": 32
+ },
+ {
+  "id": "w_window",
+  "sprite": "window_curtain",
+  "x": 238,
+  "y": 48
+ },
+ {
+  "id": "f_vanity",
+  "sprite": "vanity",
+  "x": 36,
+  "y": 190
+ },
+ {
+  "id": "f_bandaji",
+  "sprite": "bandaji",
+  "x": 36,
+  "y": 326
+ },
+ {
+  "id": "d_bedding",
+  "sprite": "bedding",
+  "x": 150,
+  "y": 236
+ },
+ {
+  "id": "f_drawers",
+  "sprite": "drawer_chest",
+  "x": 40,
+  "y": 496
+ },
+ {
+  "id": "d_fan",
+  "sprite": "fan",
+  "x": 240,
+  "y": 512
+ },
+ {
+  "id": "w_clock",
+  "sprite": "wall_clock",
+  "x": 330,
+  "y": 50
+ },
+ {
+  "id": "f_tv",
+  "sprite": "tv_stand",
+  "x": 360,
+  "y": 94
+ },
+ {
+  "id": "w_frame",
+  "sprite": "wall_frame",
+  "x": 470,
+  "y": 52
+ },
+ {
+  "id": "d_plant",
+  "sprite": "plant",
+  "x": 480,
+  "y": 116
+ },
+ {
+  "id": "r_rug",
+  "sprite": "rug_floral",
+  "x": 326,
+  "y": 196
+ },
+ {
+  "id": "d_lowtable",
+  "sprite": "low_table",
+  "x": 391,
+  "y": 236
+ },
+ {
+  "id": "r_cushion1",
+  "sprite": "cushion_red",
+  "x": 350,
+  "y": 250
+ },
+ {
+  "id": "r_cushion2",
+  "sprite": "cushion_blue",
+  "x": 478,
+  "y": 250
+ },
+ {
+  "id": "r_cushion3",
+  "sprite": "cushion_red",
+  "x": 414,
+  "y": 282
+ },
+ {
+  "id": "d_sofa",
+  "sprite": "sofa_back",
+  "x": 359,
+  "y": 334
+ },
+ {
+  "id": "f_display",
+  "sprite": "display_cabinet",
+  "x": 340,
+  "y": 456
+ },
+ {
+  "id": "k_cupboard",
+  "sprite": "cupboard",
+  "x": 580,
+  "y": 272
+ },
+ {
+  "id": "k_fridge",
+  "sprite": "fridge",
+  "x": 666,
+  "y": 278
+ },
+ {
+  "id": "k_sink",
+  "sprite": "sink",
+  "x": 580,
+  "y": 496
+ },
+ {
+  "id": "b_tub",
+  "sprite": "bathtub",
+  "x": 580,
+  "y": 100
+ },
+ {
+  "id": "b_basin",
+  "sprite": "washbasin",
+  "x": 714,
+  "y": 110
+ },
+ {
+  "id": "b_toilet",
+  "sprite": "toilet",
+  "x": 752,
+  "y": 108
+ },
+ {
+  "id": "d_armchair1",
+  "sprite": "mine/armchair",
+  "x": 6,
+  "y": 132
+ },
+ {
+  "id": "d_armchair2",
+  "sprite": "mine/armchair",
+  "x": 6,
+  "y": 132
+ }
+]

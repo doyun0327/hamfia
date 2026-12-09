@@ -28,6 +28,15 @@
       ],
       "port": 8782,
       "autoPort": false
+    },
+    {
+      "name": "map-editor",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "tools/map_editor/server.py"
+      ],
+      "port": 8790,
+      "autoPort": false
     }
   ]
 }

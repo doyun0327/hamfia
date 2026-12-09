@@ -18,24 +18,11 @@ import art as A  # noqa: E402  (rect, put, img, hexc 도우미)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import furniture as F  # noqa: E402
 
-# (id, 가구 그림, x, y) — 그림 왼쪽 위 (px). id 가 f_/k_ 로 시작하면 뒤질 수 있는 가구 (판의 spots)
-PLACE = [
-    # 거실 겸 안방 — 인간의 집처럼 묶어서: 왼쪽은 안방(윗벽 자개장·이불장·경대, 왼쪽 벽 이부자리·반닫이·장식장),
-    # 오른쪽은 거실(윗벽 TV 받침장 → 그 아래 러그·밥상·방석 → 러그 아래 TV 를 보는 소파)
-    ("f_wardrobe", "jagae_wardrobe", 40, 34), ("f_cabinet", "wood_cabinet", 142, 70), ("w_calendar", "calendar", 172, 32),
-    ("f_vanity", "vanity", 238, 62),
-    ("w_clock", "wall_clock", 330, 50), ("f_tv", "tv_stand", 369, 94), ("w_frame", "wall_frame", 478, 52),
-    ("d_plant", "plant", 480, 116),
-    ("d_bedding", "bedding", 40, 190), ("f_bandaji", "bandaji", 36, 262), ("f_display", "display_cabinet", 40, 350),
-    ("f_drawers", "drawer_chest", 130, 496), ("d_fan", "fan", 240, 512),
-    ("r_rug", "rug_floral", 316, 196), ("d_lowtable", "low_table", 381, 236),
-    ("r_cushion1", "cushion_red", 340, 250), ("r_cushion2", "cushion_blue", 468, 250), ("r_cushion3", "cushion_red", 404, 282),
-    ("d_sofa", "sofa_back", 349, 334),
-    # 주방: 윗벽 찬장·냉장고, 아랫벽 싱크대 (현관·화장실 통로는 비움)
-    ("k_cupboard", "cupboard", 580, 272), ("k_fridge", "fridge", 666, 278), ("k_sink", "sink", 580, 496),
-    # 화장실: 윗벽에 욕조, 세면대, 변기
-    ("b_tub", "bathtub", 580, 100), ("b_basin", "washbasin", 714, 110), ("b_toilet", "toilet", 752, 108),
-]
+# 가구 배치: tools/house1980/layout.json ([{id, sprite, x, y}], 그림 왼쪽 위 px).
+# 직접 고치거나 배치 편집기(python tools/map_editor/server.py)로 옮긴다.
+# id 가 f_/k_ 로 시작하면 뒤질 수 있는 가구 (판의 spots, build_stage.py), w_ 는 벽 장식, r_ 는 깔개.
+LAYOUT = Path(__file__).resolve().parent / "layout.json"
+PLACE = [(o["id"], o["sprite"], o["x"], o["y"]) for o in json.loads(LAYOUT.read_text(encoding="utf-8"))]
 
 SRC = ROOT / "assets" / "chapter1_oneroom" / "map" / "map.json"
 OUT = ROOT / "assets" / "chapter1_1980s" / "map"
@@ -43,10 +30,15 @@ TS = 32
 H = A.hexc
 
 # 방 → 구역
-ZONE = {"main": "home", "kitchen": "kitchen", "bath": "bathroom"}
-ZONE_LABEL = {"home": "거실 겸 안방", "kitchen": "주방", "bathroom": "화장실"}
-FLOOR_OF = {"main": "maru", "kitchen": "checker", "bath": "bath"}
-THEME_OF = {"home": "panel", "kitchen": "kitchen", "bathroom": "bath"}
+ZONE = {"main": "bedroom", "living": "living", "kitchen": "kitchen", "bath": "bathroom"}
+ZONE_LABEL = {"bedroom": "안방", "living": "거실", "kitchen": "주방", "bathroom": "화장실"}
+FLOOR_OF = {"main": "maru", "living": "maru", "kitchen": "checker", "bath": "bath"}
+THEME_OF = {"bedroom": "panel", "living": "panel", "kitchen": "kitchen", "bathroom": "bath"}
+# 원룸의 큰 방(1~16칸)을 9번 칸 벽으로 나눈다: 왼쪽 안방(main), 오른쪽 거실(living), 벽 11~16줄에 문
+SPLIT_X = 9
+SPLIT_DOOR = [SPLIT_X, 11, SPLIT_X, 16]  # 위 3칸은 벽면 그림, 아래 3칸(14~16줄)으로 지나간다
+HIDE = [[736, 534], [200, 420], [460, 440], [676, 214]]
+PATROL = [[200, 420], [450, 450], [430, 186], [740, 440]]
 
 FLOORS = ["maru", "stone", "checker", "bath"]
 THEMES = ["panel", "kitchen", "bath"]
@@ -166,6 +158,14 @@ def main():
     src = json.loads(SRC.read_text(encoding="utf-8"))
     MW, MH = src["width"], src["height"]
     rooms = {k: v["rect_tiles"] for k, v in src["rooms"].items()}
+    x0, y0, x1, y1 = rooms["main"]
+    rooms["main"] = [x0, y0, SPLIT_X - 1, y1]
+    rooms["living"] = [SPLIT_X + 1, y0, x1, y1]
+    for d in src["doors"]:
+        if d["room"] == "main":
+            d["room"] = "living"          # 주방으로 가는 문은 이제 거실에 붙는다
+    src["doors"].insert(0, {"rect_tiles": SPLIT_DOOR, "room": "main"})
+    src["hide_spots"], src["patrol"] = HIDE, PATROL
     doors = [d for d in src["doors"] if not d.get("front_door")]
     fd = [d for d in src["doors"] if d.get("front_door")][0]["rect_tiles"]
     ids, count = tile_ids()
@@ -231,21 +231,51 @@ def main():
         walls[fd[1]][x] = -1
         coll[fd[1]][x] = 1
 
-    info = F.build()
+    F.build()
+    import shutil
+    import catalog as CAT
+    cat = CAT.catalog()
+    # 다른 챕터에서 빌린 그림은 props/챕터__이름.png 로 복사 (열린 그림도), 안 쓰게 된 복사본은 지운다
+    used = set()
+    for _, name, _, _ in PLACE:
+        c = cat[name]
+        if c["chapter"] != "chapter1_1980s":
+            used.add(c["file"])
+            shutil.copyfile(c["path"], OUT / "props" / c["file"])
+            op = c["path"].with_name(c["path"].stem + "_open.png")
+            if op.exists():
+                shutil.copyfile(op, OUT / "props" / c["file"].replace(".png", "_open.png"))
+                used.add(c["file"].replace(".png", "_open.png"))
+    for f in (OUT / "props").glob("*__*.png"):
+        if f.name not in used:
+            f.unlink()
+            imp = f.with_name(f.name + ".import")
+            if imp.exists():
+                imp.unlink()
     objects = []
     for oid, name, x, y in PLACE:
-        p = info[name]
+        p = cat[name]
         w, h = p["w"], p["h"]
         base = y + h - 2
-        wall_obj = p["kind"] == "wall"
-        tx, ty = min(MW - 1, (x + w // 2) // TS), min(MH - 1, base // TS)
+        kind = p["kind"]
+        tx, ty = min(MW - 1, max(0, (x + w // 2) // TS)), min(MH - 1, max(0, base // TS))
         room = g[ty][tx] if g[ty][tx] != "#" else "main"
         objects.append({
-            "id": oid, "sprite": f"props/{name}.png", "x": x, "y": y, "w": w, "h": h,
-            "layer": "wall_decor" if wall_obj else ("rugs" if p["kind"] == "rug" else "objects"), "kind": p["kind"], "sort_y": base,
-            "collision": [] if (wall_obj or p["kind"] == "rug") else [[x + 2, y + h - p["coll_h"] - 2, w - 4, p["coll_h"]]],
-            "walk_under": False, "room": room,
+            "id": oid, "sprite": f"props/{p['file']}", "x": x, "y": y, "w": w, "h": h,
+            "layer": "wall_decor" if kind == "wall" else ("rugs" if kind == "rug" else "objects"), "kind": kind, "sort_y": base,
+            "collision": [[x + c[0], y + c[1], c[2], c[3]] for c in p["coll"]] if kind == "furniture" else [],
+            "walk_under": p["walk_under"], "room": room,
         })
+    # 가구 위 소품(decor): 발밑이 어떤 가구 그림 안에 있으면 그 가구 바로 앞에 그린다 (인간의 집과 같은 규칙)
+    for o in objects:
+        if o["kind"] != "decor":
+            continue
+        fx, fy = o["x"] + o["w"] / 2, o["y"] + o["h"] - 2
+        under = [q for q in objects if q["kind"] == "furniture" and q["x"] <= fx < q["x"] + q["w"] and q["y"] <= fy < q["sort_y"]]
+        if under:
+            host = max(under, key=lambda q: q["sort_y"])
+            o["sort_y"] = host["sort_y"] + 0.01
+            o["on"] = host["id"]
     objects.append({"id": "front_door", "sprite": "props/front_door.png", "x": fd[0] * TS, "y": fd[1] * TS,
                     "w": 64, "h": 32, "layer": "wall_decor", "kind": "wall", "sort_y": fd[1] * TS + 32,
                     "collision": [], "room": "kitchen"})
@@ -271,7 +301,7 @@ def main():
         "layers": {"floor": floor, "walls": walls},
         "shadows": "shadows.png",
         "collision_tiles": coll,
-        # 방은 인간의 집 그대로(문 잠금 단위), 구역(zone)은 3개: 집·주방·화장실
+        # 구역 4개: 안방·거실·주방·화장실
         "rooms": {k: {"label": ZONE_LABEL[ZONE[k]], "zone": ZONE[k], "rect_tiles": list(v), "floor": FLOOR_OF[k]} for k, v in rooms.items()},
         "zones": ZONE_LABEL,
         "doors": src["doors"],
