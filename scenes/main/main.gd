@@ -3,7 +3,6 @@ extends Node
 ## 화면 비율·전체화면은 여기서 다루고, 작전 규칙 로직은 Mission / UI는 MissionHud 가 맡는다.
 
 const MODE_SELECT := preload("res://scenes/menu/ModeSelect.tscn")
-const LANG_SELECT := preload("res://scenes/menu/LanguageSelect.tscn")
 const HQ_SCENE := preload("res://scenes/hq/HQ.tscn")
 const MISSION_SCENE := preload("res://scenes/mission/Mission.tscn")
 
@@ -21,7 +20,7 @@ func _ready() -> void:
 	if DebugCapture.has_arg("hq"):
 		show_hq()
 		var hq: HQ = get_child(get_child_count() - 1)
-		if DebugCapture.get_arg("hq") in ["shop", "crew", "ops", "vault", "codex", "settings"]:
+		if DebugCapture.get_arg("hq") in ["shop", "crew", "ops", "vault", "codex"]:
 			hq._set_tab(DebugCapture.get_arg("hq"))
 		return
 	if DebugCapture.has_arg("stage") and not DebugCapture.has_arg("capture") and not DebugCapture.has_arg("autopilot") and not _is_test_run():
@@ -29,8 +28,6 @@ func _ready() -> void:
 		return
 	if DebugCapture.has_arg("demo") or DebugCapture.has_arg("autopilot") or DebugCapture.has_arg("stage") or _is_test_run():
 		add_child(preload("res://scenes/mission/Mission.tscn").instantiate())
-	elif I18n.needs_language_select():
-		show_language_select()
 	else:
 		add_child(MODE_SELECT.instantiate())
 
@@ -57,13 +54,6 @@ func _toggle_fullscreen() -> void:
 func _clear() -> void:
 	for c in get_children():
 		c.queue_free()
-
-
-func show_language_select() -> void:
-	_clear()
-	var ls := LANG_SELECT.instantiate()
-	ls.chosen.connect(func(_code: String) -> void: show_menu())
-	add_child(ls)
 
 
 func show_menu() -> void:

@@ -41,18 +41,16 @@ const CONSUMABLES := {
 	"bubble_wrap": {"cost": 150, "max": 3},
 }
 const STAGES := [
-	# 챕터 1: 자취생의 원룸 (계획서 §27, 대장 혼자 → 황금 손목시계 5마리)
-	"res://data/stages/room_s01.tres",
-	"res://data/stages/room_s02.tres",
-	"res://data/stages/room_s03.tres",
-	"res://data/stages/room_s04.tres",
-	"res://data/stages/room_s05.tres",
-	"res://data/stages/room_s06.tres",
-	"res://data/stages/room_s07.tres",
-	"res://data/stages/room_s08.tres",
-	"res://data/stages/room_s09.tres",
-	"res://data/stages/room_s10.tres",
-	# 챕터 2: 인간의 집 (손목시계를 얻으면 열림, 3마리 → 8마리, 황금 저금통 D56)
+	# 챕터 1: 1980년대 오래된 가정집 (7판, 주방 → 거실 → 안방 → 집 전체, 대장 혼자 → 빨간 돼지 저금통 5마리)
+	# 예전 원룸 10판(room_s01~10)은 캠페인에서 빠지고 테스트용으로만 남는다
+	"res://data/stages/h80_s01.tres",
+	"res://data/stages/h80_s02.tres",
+	"res://data/stages/h80_s03.tres",
+	"res://data/stages/h80_s04.tres",
+	"res://data/stages/h80_s05.tres",
+	"res://data/stages/h80_s06.tres",
+	"res://data/stages/h80_s07.tres",
+	# 챕터 2: 인간의 집 (빨간 돼지 저금통을 얻으면 열림, 3마리 → 8마리, 황금 저금통 D56)
 	"res://data/stages/house_s01.tres",
 	"res://data/stages/house_s04.tres",
 	"res://data/stages/house_s02.tres",
@@ -62,8 +60,6 @@ const STAGES := [
 	"res://data/stages/house_s07.tres",
 	# 챕터 3: 동네 마트 (시험 판 하나, 2026-12-09 맵 확인용 — 판 데이터는 나중에)
 	"res://data/stages/mart_s01.tres",
-	# 새 챕터 1 (1980년대 오래된 가정집) 빈 집 시험 판 — 챕터 1 화면에 함께 보인다 (D69)
-	"res://data/stages/house80_s00.tres",
 ]
 
 var seeds := 0
@@ -75,8 +71,8 @@ var stage_records := {}            # 스테이지 ID → {first_cleared, best_st
 var legendary_acquired: Array[String] = []   # 금고에 넣은 전설 보물 ID (D29·D30)
 var codex := {}                    # 도감: 반출한 일반 물건 ID → 반출 횟수
 var applied_results: Array[String] = []
-## 언어 코드 ("en" / "ko"). 빈 문자열이면 아직 첫 언어 선택을 안 함
-var language := ""
+## 언어 코드. 게임은 영어만 ("en")
+var language := "en"
 ## 오늘의 해씨 줍기를 마지막으로 받은 날 ("YYYY-MM-DD"). 같은 날엔 연습 판만
 var seed_run_day := ""
 
@@ -300,15 +296,17 @@ func has_legendary(id: String) -> bool:
 
 ## 금고 칸: 챕터마다 전설 보물 하나 (§30). 표시 문자는 I18n place.* / treasure.*
 const VAULT := [
-	{"chapter": 1, "place_key": "place.oneroom", "item": "gold_watch", "treasure_key": "treasure.gold_watch", "crew": 5},
+	{"chapter": 1, "place_key": "place.house1980", "item": "red_piggy_bank", "treasure_key": "treasure.red_piggy_bank", "crew": 5},
 	{"chapter": 2, "place_key": "place.house_alt", "item": "piggy_bank", "treasure_key": "treasure.piggy_bank", "crew": 10},
 	{"chapter": 3, "place_key": "place.mart", "item": "", "treasure_key": "treasure.gold_seed", "crew": 15},
 	{"chapter": 4, "place_key": "place.mansion", "item": "", "treasure_key": "treasure.gold_piano", "crew": 25},
 	{"chapter": 5, "place_key": "place.palace", "item": "", "treasure_key": "treasure.gold_crown", "crew": 35},
 	{"chapter": 6, "place_key": "place.museum", "item": "", "treasure_key": "treasure.gold_statue", "crew": 50},
 ]
-## 도감에 싣는 일반 물건 (챕터 1 → 프로토타입 물건 순)
-const CODEX_ITEMS := ["sock", "hairpin", "coin", "wallet", "phone", "mug", "remote", "snack_box", "small_bag", "ring", "shower_puff", "laptop", "chair"]
+## 도감에 싣는 일반 물건
+## 챕터 1 (1980년대 집) 물건 → 예전 원룸·인간의 집 물건 순
+const CODEX_ITEMS := ["matchbox", "spoon", "small_ladle", "ladle", "soup_bowl", "yakgwa_plate", "back_scratcher", "check_cushion", "cassette", "cassette2", "toothbrush_cup", "toothpaste", "pot", "kettle", "basket_green", "basket_red", "cutting_board", "gift_set", "photo_frame", "dial_phone", "floral_cushion", "bath_stool", "radio", "mantel_clock", "blanket", "vanity", "lace_box", "basin", "crt_tv", "grandfather_clock", "jagae_cabinet",
+	"sock", "hairpin", "coin", "wallet", "phone", "mug", "remote", "snack_box", "small_bag", "ring", "shower_puff", "laptop", "chair"]
 
 
 func codex_seen() -> Array:
@@ -422,7 +420,7 @@ func seed_run_open_today() -> bool:
 
 ## 원룸 손목시계를 얻었으면 인간의 집, 아니면 원룸에서 줍는다
 func seed_run_stage() -> StageData:
-	return load(SEED_RUN_HOUSE if has_legendary("gold_watch") else SEED_RUN_ROOM)
+	return load(SEED_RUN_HOUSE if has_legendary("red_piggy_bank") else SEED_RUN_ROOM)
 
 
 ## 모은 해씨를 받는다 (오늘 처음이면 상한까지, 이미 받았으면 0). 받은 양을 돌려준다

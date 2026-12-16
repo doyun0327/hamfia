@@ -4,7 +4,7 @@
 출력:
   assets/chapter1_1980s/items/<id>.png      (1~2px 배경 찌꺼기 지움)
   data/items/<id>.tres                      (크기·필요 마리 수·값·속도는 기존 물건 규칙과 같게)
-  locales/{ko,en}.json  item.<id>.name
+  locales/en.json  item.<id>.name (게임은 영어만)
   scripts/data/item_pools.gd                (챕터 1 무작위 목록 S/M)
 필요 마리 수 규칙 (기존 물건과 같음): S 가벼운 것 1 · S 조금 무거운 것 2 · M 3 · M 무거운 것 5
 사용: python tools/items1980/register.py
@@ -88,7 +88,7 @@ def clean(im):
 
 def main():
     ICONS.mkdir(parents=True, exist_ok=True)
-    loc = {lang: json.loads((ROOT / "locales" / f"{lang}.json").read_text(encoding="utf-8")) for lang in ("ko", "en")}
+    loc = {"en": json.loads((ROOT / "locales" / "en.json").read_text(encoding="utf-8"))}
     pools = {"S": [], "M": [], "S1": [], "S2": [], "M3": [], "M5": []}
     for src, iid, ko, en, crew, _ in ITEMS:
         value = TIER_VALUE[crew]
@@ -105,7 +105,6 @@ def main():
             f"value = {value}", f"min_carriers = {crew}", f"max_carriers = {mx}",
             f"base_speed = {base}", f"max_speed = {top}", f"size_class = {0 if size == 'S' else 1}", "",
         ]), encoding="utf-8")
-        loc["ko"][f"item.{iid}.name"] = ko
         loc["en"][f"item.{iid}.name"] = en
         pools[size].append(iid)
         pools[TIER[crew]].append(iid)

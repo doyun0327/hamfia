@@ -2,12 +2,13 @@
 
 실행: python tools/map_editor/server.py   → 브라우저에서 http://127.0.0.1:8790
 - 왼쪽 목록에서 가구 그림을 골라 놓고, 끌어서 옮기고, [맵에 반영] 을 누르면
-  tools/house1980/layout.json 저장 → build_map.py(맵·그림자) → build_stage.py(뒤질 곳·물건 자리) →
+  tools/house1980/layout.json 저장 → build_map.py(맵·그림자) → build_stages.py(챕터 1 작전 7개의 뒤질 곳·물건 자리) →
   Godot 가져오기(--import) → docs/maps/house_1980_preview.png 까지 다시 만든다.
 - [경로 검사] 는 Godot 로 판을 열어 물건·뒤질 곳이 출구까지 갈 수 있는지 본다 (tools/map_editor/PathProbe.tscn).
 개발용 도구라 게임 다국어(I18n) 대상이 아니다.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -33,7 +34,8 @@ import catalog as CAT  # noqa: E402
 
 
 def run(args, timeout=600):
-    p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")       # 빌드 스크립트의 한글 출력이 깨지지 않게
+    p = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env)
     return p.returncode, (p.stdout + p.stderr).strip()
 
 
@@ -42,16 +44,8 @@ def godot():
 
 
 def required_ids():
-    """판(build_stage.py)이 쓰는 가구 id (뒤질 곳·물건 자리·쪽지). 지워도 되지만, 거기 있던 물건은 바닥으로 옮겨진다"""
-    src = (TOOLS / "build_stage.py").read_text(encoding="utf-8")
-    ns = {}
-    start = src.index("SPOTS = {")
-    end = src.index("def front(")
-    exec(src[start:end], ns)
-    ids = set(ns["SPOTS"]) | {o for o, _ in ns["ON_TOP"]} | {o for _, o, _ in ns["NOTES"]}
-    for _, spots in ns["HIDDEN"]:
-        ids |= set(spots)
-    return sorted(ids)
+    """판(build_stages.py)은 배치에서 뒤질 곳·물건 자리를 매번 새로 찾으므로 꼭 남겨야 하는 가구는 없다"""
+    return []
 
 
 def props():
@@ -100,10 +94,12 @@ def save(layout):
     for o in layout:
         if o["sprite"] not in pr:
             return False, "없는 그림: " + o["sprite"]
-    LAYOUT.write_text(json.dumps([{"id": o["id"], "sprite": o["sprite"], "x": int(o["x"]), "y": int(o["y"])} for o in layout],
+    LAYOUT.write_text(json.dumps([dict({"id": o["id"], "sprite": o["sprite"], "x": int(o["x"]), "y": int(o["y"])},
+                                       **({"scale": round(float(o["scale"]), 2)} if round(float(o.get("scale", 1)), 2) != 1 else {}))
+                                  for o in layout],
                                  ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     log = ["지운 판 가구: " + ", ".join(sorted(gone)) + " → 그 가구에 있던 물건은 바닥으로 옮김"] if gone else []
-    for script in ("build_map.py", "build_stage.py"):
+    for script in ("build_map.py", "build_stages.py"):
         code, out = run([PY, str(TOOLS / script)])
         log.append(f"$ {script}\n{out}")
         if code:

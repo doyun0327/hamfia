@@ -1,0 +1,327 @@
+"""챕터 1 (1980년대 오래된 가정집) 작전 7개를 만든다 — 가구 배치(layout.json → map.json)를 읽어 자리를 정한다.
+
+사용: python tools/house1980/build_stages.py   (가구를 옮긴 뒤 build_map.py 다음에 다시 돌리면 자리가 따라간다)
+  → data/stages/h80_s01.tres ... h80_s07.tres
+
+자리 정하는 규칙 (가구 배치가 바뀌어도 판이 깨지지 않게):
+  - 뒤질 곳: 열린 방에 놓인 가구 중 SPOT_TYPES 에 있는 그림 (자개장·냉장고·밥솥·방석…). 이름·쪽지 단서는 그림 종류별 문구
+    (en.json spot.type.<종류>.name / .hint). 열린 그림이 있으면 열 때 바뀐다
+  - 숨긴 물건: 열린 방의 뒤질 곳 중 무작위 (뒤질 곳이 없으면 바닥으로 나온다)
+  - 가구 위 물건: 열린 방의 탁자·받침장 (SURFACES) 윗면, 없으면 바닥
+  - 바닥 물건·쪽지 읽는 자리·고양이 순찰: 열린 방에서 벽·가구를 피한 빈 바닥 (서로 멀리 떨어지게)
+경제 (필수 목표만, 재도전 없이 돈이 되면 바로 영입) 은 docs/prototype_plan.md §5.4 표와 tests/phase6_test.gd Q3 가 검증한다.
+물건 값은 등급마다 하나 (D73): S1 30 · S2 60 · M3 150 · M5 300.
+"""
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MAP = json.loads((ROOT / "assets" / "chapter1_1980s" / "map" / "map.json").read_text(encoding="utf-8"))
+TS = 32
+TIER_VALUE = {"S1": 30, "S2": 60, "M3": 150, "M5": 300}
+
+# 뒤질 곳이 되는 가구 그림 종류: (필요 인원, 여는 시간, 추가 설정)
+#   only_with_item: 물건이 있을 때만 열린 그림으로 (귤 바구니·방석), flip: 뒤집히며 바뀜 (방석)
+SPOT_TYPES = {
+    "rice_cooker": (1, 1.2, []), "sink_counter": (1, 1.5, []), "gas_range": (1, 1.5, []), "fridge_flower": (2, 2.0, []),
+    "tangerine_basket": (1, 1.0, ["only_with_item"]), "folded_quilt": (1, 1.5, []),
+    "cushion_yellow": (1, 0.8, ["only_with_item", "flip"]), "cushion_pink": (1, 0.8, ["only_with_item", "flip"]),
+    "cushion_red": (1, 0.8, ["only_with_item", "flip"]), "cushion_teal": (1, 0.8, ["only_with_item", "flip"]),
+    "jagae_chest": (2, 2.5, []), "jagae_sideboard": (2, 2.0, []), "jagae_wardrobe": (2, 2.5, []),
+    "wood_cabinet": (1, 2.0, []), "tv_stand": (1, 1.5, []), "vanity": (1, 1.5, []), "vanity_small": (1, 1.5, []),
+    "drawer_chest": (1, 1.5, []), "bandaji": (2, 2.0, []), "bath_cabinet": (1, 1.2, []),
+}
+# 위에 물건을 올려 둘 수 있는 가구 (윗면 높이 = 그림 위에서 이 비율)
+SURFACES = {"lacquer_table": 0.25, "round_table": 0.2, "side_table": 0.2, "long_table": 0.25, "tv_stand": 0.3,
+            "drawer_chest": 0.15, "dining_set": 0.35}
+EVENTS = {60: "남은 시간 1분!", 30: "집사가 집 근처에 도착했어요!", 10: "현관문 밖에서 발소리가 들려요…"}
+
+KITCHEN = ["kitchen"]
+LIVING = ["kitchen", "living"]
+BEDROOM = ["kitchen", "living", "main"]
+ALL = []   # 비면 집 전체 (화장실까지)
+
+# 작전 7개. required: [(물건, 자리 "top"/"floor"/"hidden")], extra: 보이는 무작위 물건 [(등급, 자리)],
+# hidden: 숨긴 무작위 물건 등급, notes: 쪽지 수 (숨긴 물건 앞에서부터 하나씩 단서)
+STAGES = [
+    dict(n=1, name="첫 잠입", first=270, time=150, rooms=KITCHEN, cat_speed=0.7, chase=False, tutorial=True,
+         required=[("matchbox", "floor")], extra=[("S1", "floor")], hidden=[], notes=0),
+    dict(n=2, name="부엌 털이", first=140, time=150, rooms=KITCHEN, cat_speed=0.8, chase=False,
+         required=[("pot", "floor")], extra=[("S1", "top"), ("S1", "floor")], hidden=["S2"], notes=0),
+    dict(n=3, name="따르릉 다이얼 전화기", first=180, time=160, rooms=LIVING, cat_speed=0.85, chase=False,
+         required=[("dial_phone", "top")], extra=[("S1", "floor"), ("S2", "top")], hidden=["S1", "S2"], notes=1),
+    dict(n=4, name="안방으로", first=200, time=170, rooms=BEDROOM, cat_speed=0.9, chase=False,
+         required=[("radio", "floor")], extra=[("S1", "top"), ("S2", "floor")], hidden=["S1", "M3"], notes=1),
+    dict(n=5, name="온 집안 대작전", first=220, time=170, rooms=ALL, cat_speed=1.0, chase=True,
+         required=[("blanket", "floor"), ("kettle", "top")], extra=[("S1", "floor"), ("S2", "top")],
+         hidden=["S1", "S2", "M3"], notes=2),
+    dict(n=6, name="시계와 경대", first=300, time=180, rooms=ALL, cat_speed=1.1, chase=True,
+         required=[("mantel_clock", "floor"), ("vanity", "hidden")], extra=[("S2", "top"), ("S1", "floor")],
+         hidden=["S1", "S2"], notes=2),
+    dict(n=7, name="빨간 돼지 저금통", first=0, time=180, rooms=ALL, cat_speed=1.15, chase=True,
+         required=[("red_piggy_bank", "hidden")], extra=[("S1", "floor"), ("S2", "top"), ("M3", "floor")],
+         hidden=["S1"], notes=2),
+]
+DESC = {   # 한국어 원문 (화면에는 en.json stage.h80_sNN.desc 가 나온다)
+    1: "주방만 열려 있어요. 바닥의 성냥갑을 들고 현관으로!",
+    2: "양은냄비는 둘이 들어야 해요. 밥솥·싱크대 안도 뒤져 봐요",
+    3: "거실이 열렸어요. 탁자 위 다이얼 전화기를 가져와요. 액자 쪽지가 숨긴 곳을 알려 줘요",
+    4: "안방까지! 카세트 라디오는 세 마리가 함께 들어요",
+    5: "화장실까지 집 전체가 열렸어요. 이제 고양이가 쫓아와요",
+    6: "탁상시계는 보이는데 경대는 어딘가 숨겨져 있대요",
+    7: "챕터 1 최종 작전! 빨간 돼지 저금통은 다섯 마리 전원이 들어야 해요",
+}
+
+
+def sprite_type(o):
+    stem = Path(o["sprite"]).stem.split("@")[0]
+    return stem.split("__", 1)[1] if "__" in stem else stem
+
+
+def room_rect(name):
+    x0, y0, x1, y1 = MAP["rooms"][name]["rect_tiles"]
+    return x0 * TS, y0 * TS, (x1 + 1) * TS, (y1 + 1) * TS
+
+
+def room_at(p):
+    for name in MAP["rooms"]:
+        x0, y0, x1, y1 = room_rect(name)
+        if x0 <= p[0] < x1 and y0 <= p[1] < y1:
+            return name
+    return ""
+
+
+def is_open(rooms, room):
+    return not rooms or room in rooms
+
+
+def blocked(p, margin=12, edges=True):
+    """edges=False: 벽·가구만 본다 (출구·문·시작점 근처 제외 규칙은 빼고, 길 찾기용)"""
+    tx, ty = int(p[0] // TS), int(p[1] // TS)
+    if MAP["collision_tiles"][ty][tx]:
+        return True
+    for dx, dy in ((-margin, 0), (margin, 0), (0, -margin), (0, margin)):
+        qx, qy = int((p[0] + dx) // TS), int((p[1] + dy) // TS)
+        if MAP["collision_tiles"][qy][qx]:
+            return True
+    for o in MAP["objects"]:
+        for c in o.get("collision", []):
+            if c[0] - margin <= p[0] < c[0] + c[2] + margin and c[1] - margin <= p[1] < c[1] + c[3] + margin:
+                return True
+    if not edges:
+        return False
+    ex = MAP["exit_rect"]
+    if ex[0] - 8 <= p[0] < ex[0] + ex[2] + 8 and ex[1] - 8 <= p[1] < ex[1] + ex[3] + 8:
+        return True
+    # 좁은 통로(가로로 트인 칸이 4칸 미만)는 피한다: 문으로 이어지는 틈이라 막힐 수 있다
+    row = MAP["collision_tiles"][ty]
+    if sum(1 for x in range(tx - 2, tx + 3) if 0 <= x < len(row) and not row[x]) < 4:
+        return True
+    for d in MAP["doors"]:              # 문 칸 근처 (잠긴 문이 막는 자리)는 피한다
+        x0, y0, x1, y1 = d["rect_tiles"]
+        if x0 * TS - 24 <= p[0] < (x1 + 1) * TS + 24 and y0 * TS - 24 <= p[1] < (y1 + 1) * TS + 24:
+            return True
+    sx, sy = MAP["spawn"]
+    return math.hypot(p[0] - sx, p[1] - sy) < 28
+
+
+_REACH = {}
+
+
+def reachable(rooms, margin):
+    """시작점에서 열린 방 안으로 이어진 빈 바닥 (8px 칸, 몸 반지름 margin) — 막힌 구석·가구 사이 틈에 자리를 두지 않게"""
+    key = (tuple(rooms), margin)
+    if key in _REACH:
+        return _REACH[key]
+    def in_open(p):
+        r = room_at(p)
+        if r:
+            return is_open(rooms, r)
+        for d in MAP["doors"]:   # 문 칸: 문이 붙은 방이 열려 있으면 지나간다 (잠긴 문은 닫힌 방 쪽)
+            x0, y0, x1, y1 = d["rect_tiles"]
+            if x0 * TS <= p[0] < (x1 + 1) * TS and y0 * TS <= p[1] < (y1 + 1) * TS:
+                return d["room"] != "outside" and is_open(rooms, d["room"])
+        return False
+
+    ok = lambda p: in_open(p) and not blocked(p, margin, edges=False)
+    sx, sy = MAP["spawn"]
+    start = (sx // 8 * 8 + 4, sy // 8 * 8 + 4)
+    seen, todo = {start}, [start]
+    while todo:
+        x, y = todo.pop()
+        for n in ((x + 8, y), (x - 8, y), (x, y + 8), (x, y - 8)):
+            if n not in seen and 0 < n[0] < MAP["width"] * TS and 0 < n[1] < MAP["height"] * TS and ok(n):
+                seen.add(n)
+                todo.append(n)
+    _REACH[key] = seen
+    return seen
+
+
+def free_points(rooms):
+    reach = reachable(rooms, 10)
+    pts = []
+    for name in MAP["rooms"]:
+        if not is_open(rooms, name):
+            continue
+        x0, y0, x1, y1 = room_rect(name)
+        for y in range(y0 + 8, y1, 16):
+            for x in range(x0 + 8, x1, 16):
+                cell = (x // 8 * 8 + 4, y // 8 * 8 + 4)
+                if not blocked((x, y)) and cell in reach:
+                    pts.append((x, y))
+    return pts
+
+
+class Picker:
+    """빈 바닥에서 이미 고른 자리와 가장 멀리 떨어진 곳을 차례로 고른다 (늘 같은 결과)"""
+
+    def __init__(self, rooms, taken=()):
+        self.rooms = rooms
+        self.pts = free_points(rooms)
+        self.taken = list(taken)
+
+    def pick(self, near=None, wide=False):
+        # wide: 큰 몸(고양이·M 물건)이 시작점에서 지나갈 수 있는 넓은 곳
+        big = reachable(self.rooms, 18) if wide else None
+        pts = [q for q in self.pts if not wide or (q[0] // 8 * 8 + 4, q[1] // 8 * 8 + 4) in big]
+        if not pts:
+            raise SystemExit("빈 바닥이 없어요: 열린 방을 확인하세요")
+        if near is not None:
+            p = min(pts, key=lambda q: math.hypot(q[0] - near[0], q[1] - near[1]))
+        elif not self.taken:
+            sx, sy = MAP["spawn"]
+            p = max(pts, key=lambda q: -abs(math.hypot(q[0] - sx, q[1] - sy) - 160))
+        else:
+            p = max(pts, key=lambda q: min(math.hypot(q[0] - t[0], q[1] - t[1]) for t in self.taken))
+        self.taken.append(p)
+        self.pts = [q for q in self.pts if math.hypot(q[0] - p[0], q[1] - p[1]) >= 40]
+        return p
+
+
+def front(o):
+    """가구 앞 서는 자리: 발밑 아래. 아랫벽에 붙은 가구는 충돌 상자 위쪽"""
+    cx = o["x"] + o["w"] // 2
+    c = o["collision"][0] if o.get("collision") else None
+    base = (c[1] + c[3]) if c else o["sort_y"]
+    p = (cx, int(base) + 16)
+    if blocked(p, 6):
+        p = (cx, (c[1] if c else int(o["sort_y"])) - 12)
+    return p
+
+
+def open_name(o):
+    t = sprite_type(o)
+    stem = Path(o["sprite"]).stem
+    if not (ROOT / "assets" / "chapter1_1980s" / "map" / "props_user" / f"{t}_open.png").exists():
+        return ""
+    return stem.replace("@", "_open@") if "@" in stem else stem + "_open"
+
+
+V = lambda p: "Vector2(%d, %d)" % (round(p[0]), round(p[1]))
+Q = lambda s: json.dumps(s, ensure_ascii=False)
+
+
+def entry(pairs):
+    return "{\n" + ",\n".join('"%s": %s' % kv for kv in pairs) + "\n}"
+
+
+def build(st):
+    rooms = st["rooms"]
+    objs = [o for o in MAP["objects"] if is_open(rooms, o["room"])]
+    spot_objs = [o for o in objs if sprite_type(o) in SPOT_TYPES]
+    surfaces = [o for o in objs if sprite_type(o) in SURFACES]
+    pick = Picker(rooms)
+    loot, hidden, warn = [], [], []
+
+    def place(key, val, where):
+        if where == "top" and surfaces:
+            o = surfaces.pop(0)
+            show = (o["x"] + o["w"] // 2, o["y"] + o["h"] * SURFACES[sprite_type(o)] + 6)
+            loot.append(entry([(key, Q(val)), ("pos", V(front(o))), ("show", V(show))]))
+            return
+        p = pick.pick()
+        loot.append(entry([(key, Q(val)), ("pos", V(p)), ("show", V(p))]))
+
+    spot_ids = [o["id"] for o in spot_objs]
+    # 큰 물건(M)은 앞이 넓게 비어 있는 뒤질 곳에만 숨긴다 (좁은 틈에서는 큰 물건을 못 끌고 나온다)
+    wide_ids = [o["id"] for o in spot_objs if not blocked(front(o), 22)]
+    cands = lambda size: wide_ids if size == "M" else spot_ids
+    for item, where in st["required"]:
+        if where == "hidden" and cands(item_size(item)):
+            hidden.append(entry([("item", Q(item)), ("spots", "[" + ", ".join(Q(s) for s in cands(item_size(item))) + "]")]))
+        else:
+            if where == "hidden":
+                warn.append(f"{item}: 뒤질 곳이 없어 바닥에")
+            place("item", item, "floor" if where == "hidden" else where)
+    for tier, where in st["extra"]:
+        place("pool", tier, where)
+    for tier in st["hidden"]:
+        if cands(tier[0]):
+            hidden.append(entry([("pool", Q(tier)), ("spots", "[" + ", ".join(Q(s) for s in cands(tier[0])) + "]")]))
+        else:
+            warn.append(f"{tier}: 뒤질 곳이 없어 바닥에")
+            place("pool", tier, "floor")
+    spots = []
+    for o in spot_objs:
+        t = sprite_type(o)
+        crew, sec, flags = SPOT_TYPES[t]
+        spots.append(entry([("prop", Q(o["id"])), ("type", Q(t)), ("name", Q(t)), ("crew", str(crew)),
+                            ("time", "%.1f" % sec), ("front", V(front(o))), ("open", Q(open_name(o))), ("hint", Q(""))]
+                           + [(f, "true") for f in flags]))
+    notes = []
+    walls = [o for o in objs if o["kind"] == "wall" and o["id"] != "front_door"]
+    for i in range(min(st["notes"], len(hidden), len(walls))):
+        o = walls[i]
+        mark = (o["x"] + o["w"] // 2, o["y"] + o["h"] // 2)
+        p = pick.pick(near=(mark[0], o["y"] + o["h"] + 28))
+        notes.append(entry([("name", Q("note")), ("pos", V(p)), ("mark", V(mark)), ("about", Q("#%d" % i))]))
+    if st["notes"] > len(notes):
+        warn.append(f"쪽지 {st['notes']}개 중 {len(notes)}개 (열린 방에 벽 장식·숨긴 물건이 모자람)")
+    patrol = [pick.pick(wide=True) for _ in range(4)]
+    req = {}
+    for item, _ in st["required"]:
+        req[item] = req.get(item, 0) + 1
+    total = sum(TIER_VALUE[t] for t, _ in st["extra"]) + sum(TIER_VALUE[t] for t in st["hidden"])
+    for item, _ in st["required"]:
+        total += item_value(item)
+    bonus = int(round(total * 0.85 / 10.0)) * 10
+    sid = "h80_s%02d" % st["n"]
+    f = {
+        "id": Q(sid), "display_name": Q(st["name"]), "place_name": Q("1980년대 오래된 가정집"), "map": Q("house_1980"),
+        "chapter": "1", "order": str(st["n"]), "description": Q(DESC[st["n"]]),
+        "unlock_after": Q("" if st["n"] == 1 else "h80_s%02d" % (st["n"] - 1)),
+        "first_clear_reward": str(st["first"]), "time_limit": "%.1f" % st["time"],
+        "time_events": "{\n" + ",\n".join('%d: %s' % (k, Q(v)) for k, v in EVENTS.items()) + "\n}",
+        "required": "{\n" + ",\n".join('%s: %d' % (Q(k), v) for k, v in req.items()) + "\n}",
+        "bonus_value": str(bonus), "max_participants": "10", "max_concurrent_teams": "3",
+        "loot": "[" + ", ".join(loot) + "]", "spots": "[" + ", ".join(spots) + "]",
+        "hidden": "[" + ", ".join(hidden) + "]", "notes": "[" + ", ".join(notes) + "]",
+        "cat_patrol": "[" + ", ".join(V(p) for p in patrol) + "]", "cat_speed": "%.2f" % st["cat_speed"],
+        "cat": "true", "cat_chase": "true" if st["chase"] else "false",
+        "tutorial": "true" if st.get("tutorial") else "false",
+        "open_rooms": "[" + ", ".join(Q(r) for r in rooms) + "]",
+    }
+    lines = ['[gd_resource type="Resource" script_class="StageData" format=3]', "",
+             '[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]', "",
+             "[resource]", 'script = ExtResource("1")'] + ["%s = %s" % kv for kv in f.items()]
+    (ROOT / "data" / "stages" / f"{sid}.tres").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"{sid}: 방 {rooms or '전체'} · 보이는 물건 {len(loot)} · 뒤질 곳 {len(spots)} · 숨긴 {len(hidden)} · 쪽지 {len(notes)}"
+          f" · 합계 {total} 목표 {bonus}" + ("  ! " + "; ".join(warn) if warn else ""))
+
+
+def item_size(iid):
+    import re
+    s = (ROOT / "data" / "items" / f"{iid}.tres").read_text(encoding="utf-8")
+    return "M" if int(re.search(r"^size_class = (\d+)", s, re.M).group(1)) >= 1 else "S"
+
+
+def item_value(iid):
+    import re
+    s = (ROOT / "data" / "items" / f"{iid}.tres").read_text(encoding="utf-8")
+    return int(re.search(r"^value = (\d+)", s, re.M).group(1))
+
+
+if __name__ == "__main__":
+    for st in STAGES:
+        build(st)

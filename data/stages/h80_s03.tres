@@ -1,0 +1,114 @@
+[gd_resource type="Resource" script_class="StageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "h80_s03"
+display_name = "따르릉 다이얼 전화기"
+place_name = "1980년대 오래된 가정집"
+map = "house_1980"
+chapter = 1
+order = 3
+description = "거실이 열렸어요. 탁자 위 다이얼 전화기를 가져와요. 액자 쪽지가 숨긴 곳을 알려 줘요"
+unlock_after = "h80_s02"
+first_clear_reward = 180
+time_limit = 160.0
+time_events = {
+60: "남은 시간 1분!",
+30: "집사가 집 근처에 도착했어요!",
+10: "현관문 밖에서 발소리가 들려요…"
+}
+required = {
+"dial_phone": 1
+}
+bonus_value = 200
+max_participants = 10
+max_concurrent_teams = 3
+loot = [{
+"item": "dial_phone",
+"pos": Vector2(447, 538),
+"show": Vector2(447, 534)
+}, {
+"pool": "S1",
+"pos": Vector2(600, 552),
+"show": Vector2(600, 552)
+}, {
+"pool": "S2",
+"pos": Vector2(440, 411),
+"show": Vector2(440, 337)
+}]
+spots = [{
+"prop": "d_tvstand1",
+"type": "tv_stand",
+"name": "tv_stand",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(447, 538),
+"open": "",
+"hint": ""
+}, {
+"prop": "d_woodcabinet1",
+"type": "wood_cabinet",
+"name": "wood_cabinet",
+"crew": 1,
+"time": 2.0,
+"front": Vector2(487, 227),
+"open": "",
+"hint": ""
+}, {
+"prop": "k_fridge",
+"type": "fridge_flower",
+"name": "fridge_flower",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(776, 544),
+"open": "mine__fridge_flower_open@80",
+"hint": ""
+}, {
+"prop": "k_sink",
+"type": "sink_counter",
+"name": "sink_counter",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(621, 401),
+"open": "mine__sink_counter_open@70",
+"hint": ""
+}, {
+"prop": "k_ricecooker",
+"type": "rice_cooker",
+"name": "rice_cooker",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(591, 373),
+"open": "mine__rice_cooker_open@40",
+"hint": ""
+}, {
+"prop": "k_range",
+"type": "gas_range",
+"name": "gas_range",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(689, 402),
+"open": "mine__gas_range_open@80",
+"hint": ""
+}]
+hidden = [{
+"pool": "S1",
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+}, {
+"pool": "S2",
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+}]
+notes = [{
+"name": "note",
+"pos": Vector2(408, 328),
+"mark": Vector2(345, 65),
+"about": "#0"
+}]
+cat_patrol = [Vector2(344, 552), Vector2(760, 392), Vector2(472, 472), Vector2(616, 408)]
+cat_speed = 0.85
+cat = true
+cat_chase = false
+tutorial = false
+open_rooms = ["kitchen", "living"]

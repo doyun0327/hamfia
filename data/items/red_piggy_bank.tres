@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/item_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/chapter1_1980s/items/red_piggy_bank.png" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "red_piggy_bank"
+display_name = "빨간 돼지 저금통"
+icon = ExtResource("2")
+category = 1
+value = 0
+min_carriers = 5
+max_carriers = 8
+base_speed = 22.0
+max_speed = 38.0
+size_class = 1
+first_acquire_reward = 1500
+repeat_reward = 500

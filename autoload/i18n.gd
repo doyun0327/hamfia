@@ -1,43 +1,30 @@
 extends Node
-## 다국어 (JSON → TranslationServer). locales/en.json · locales/ko.json
+## 문구 표 (JSON → TranslationServer). 게임은 영어만 (locales/en.json). 다른 언어는 locales/<code>.json + SUPPORTED 로 추가할 수 있다.
 ## 사용: I18n.t("key") / I18n.t("key", ["a", 1]) — 자리 표시는 {0} {1}
 ## 키가 없으면 영어 → 키 문자열 순으로 대체. 개발 빌드에서 누락 키를 모은다.
 
 signal language_changed(locale: String)
 
 const LOCALES_DIR := "res://locales"
-const SUPPORTED: Array[String] = ["en", "ko"]
+const SUPPORTED: Array[String] = ["en"]
 const FALLBACK := "en"
 
 var locale := FALLBACK
 var _tables := {}          # locale → Dictionary
 var _missing := {}         # key → true (debug)
-var _event_aliases := {}   # raw Korean time-event text → key
+var _event_aliases := {}   # 판 데이터의 시간 이벤트 원문(한국어로 적혀 있음) → 문구 키
 
 
 func _ready() -> void:
 	_load_all()
 	var saved := str(Profile.language)
-	if saved in SUPPORTED:
-		set_language(saved, false)
-	else:
-		locale = suggested_locale()
-		TranslationServer.set_locale(locale)
-	_apply_window_title()
+	set_language(saved if saved in SUPPORTED else FALLBACK, false)
 
 
-## 게임 창 이름도 언어에 따라: "HAMFIA: 햄찌도적단" / "HAMFIA: Hamster Heist Gang"
+## 게임 창 이름 ("HAMFIA: Hamster Heist Gang")
 func _apply_window_title() -> void:
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_title(t("app.title"))
-
-
-func needs_language_select() -> bool:
-	return str(Profile.language) == ""
-
-
-func suggested_locale() -> String:
-	return "ko" if OS.get_locale_language() == "ko" else FALLBACK
 
 
 func set_language(code: String, save := true) -> void:

@@ -650,10 +650,10 @@ func _open_spot() -> void:
 	if sp.has_meta("glint"):
 		(sp.get_meta("glint") as Node).queue_free()
 		sp.remove_meta("glint")
-	if sp.prop:
+	if sp.prop and sp.open_texture != "" and (not sp.only_with_item or sp.content != ""):
 		var tex: Texture2D = map.prop_texture(sp.open_texture)
 		if tex:
-			sp.prop.set_open_texture(tex)
+			sp.prop.set_open_texture(tex, sp.flip)
 	for h in members:
 		h.busy = false
 		squad.set_state(h, Hamster.State.FREE)

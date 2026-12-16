@@ -28,8 +28,8 @@ func setup(m: Mission) -> Tutorial:
 func _rebuild_steps() -> void:
 	steps = [
 		{"title": I18n.t("tutorial.s1.title"), "text": I18n.t("tutorial.s1.text"), "done": _moved},
-		{"title": I18n.t("tutorial.s2.title"), "text": I18n.t("tutorial.s2.text"), "target": _sock_pos, "done": _at_sock},
-		{"title": I18n.t("tutorial.s3.title"), "text": I18n.t("tutorial.s3.text"), "target": _sock_pos, "done": _carrying},
+		{"title": I18n.t("tutorial.s2.title"), "text": I18n.t("tutorial.s2.text", [_target_name()]), "target": _sock_pos, "done": _at_sock},
+		{"title": I18n.t("tutorial.s3.title"), "text": I18n.t("tutorial.s3.text", [_target_name()]), "target": _sock_pos, "done": _carrying},
 		{"title": I18n.t("tutorial.s4.title"), "text": I18n.t("tutorial.s4.text"), "target": _exit_pos, "done": _delivered},
 		{"title": I18n.t("tutorial.s5.title"), "text": I18n.t("tutorial.s5.text"), "target": _exit_pos, "done": func() -> bool: return false},
 	]
@@ -92,9 +92,19 @@ func _draw() -> void:
 	draw_polyline(PackedVector2Array([tip, tip + Vector2(-6, -8), tip + Vector2(-2, -8), tip + Vector2(-2, -15), tip + Vector2(2, -15), tip + Vector2(2, -8), tip + Vector2(6, -8), tip]), Color("3a2b2e"), 1.0)
 
 
+## 튜토리얼이 가리키는 물건: 판의 첫 필수 목표 (1980년대 집 1 = 성냥갑, 예전 원룸 1 = 양말)
+func _target_id() -> String:
+	return str(_m.stage.required.keys()[0]) if not _m.stage.required.is_empty() else "sock"
+
+
+func _target_name() -> String:
+	var it := _m.item(_target_id())
+	return it.localized_name() if it else _target_id()
+
+
 func _sock() -> Loot:
 	for l in _m.loots:
-		if l.item.id == "sock" and l.is_free():
+		if l.item.id == _target_id() and l.is_free():
 			return l
 	return null
 
@@ -116,7 +126,7 @@ func _moved() -> bool:
 
 func _at_sock() -> bool:
 	var l := _m.nearby_loot()
-	return (l != null and l.item.id == "sock") or _carrying()
+	return (l != null and l.item.id == _target_id()) or _carrying()
 
 
 func _carrying() -> bool:

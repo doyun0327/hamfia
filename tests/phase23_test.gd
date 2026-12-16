@@ -231,7 +231,7 @@ func _case_c() -> void:
 		_fail("C: expected 3 auto teams, got %d" % m.auto_team_count())
 	# 4번째 팀: 팀 수 제한이 인원 검사보다 먼저 걸린다
 	var err := m.assign_error(_loot(m, "chair"), 7)
-	if err == "" or not err.contains("3팀"):
+	if err == "" or not err.contains("3 auto-carry teams"):
 		_fail("C: 4th auto team should be refused for the team cap, got '%s'" % err)
 	# 반지 팀 취소 → 물건은 그 자리, 동료는 복귀
 	var ring_team: CarryTeam = null
@@ -317,8 +317,8 @@ func _case_e() -> void:
 		if n.about == "laptop":
 			note = n
 	var text := m.read_note(note) if note else ""
-	if target == null or not text.contains(target.hint):
-		_fail("E: laptop note '%s' should mention %s" % [text, target.hint if target else "?"])
+	if target == null or not text.contains(target.localized_hint()):   # 게임은 영어만: 단서 문구도 영어
+		_fail("E: laptop note '%s' should mention %s" % [text, target.localized_hint() if target else "?"])
 	print("[E] crew refused=%s  empty %s opened, loot unchanged=%s  note: %s" % [not sofa.opened, empty.id, m.loots.size() == before, text])
 	await _end(m)
 

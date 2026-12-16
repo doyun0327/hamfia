@@ -138,8 +138,8 @@ func _p3_shop() -> void:
 
 func _p4_unlock() -> void:
 	Profile.reset()
-	# 인간의 집은 챕터 1(원룸) 손목시계 뒤에 열린다
-	Profile.stage_records["room_s10"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
+	# 인간의 집은 챕터 1(1980년대 집) 빨간 돼지 저금통 뒤에 열린다
+	Profile.stage_records["h80_s07"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
 	_expect(Profile.is_unlocked(S1) and not Profile.is_unlocked(S2), "P4: only stage 1 open at start")
 	Profile.apply(Settlement.compute(_result(S1, ["sock"], true, "u1"), S1, Profile.record(S1.id)))
 	_expect(Profile.is_unlocked(S4) and not Profile.is_unlocked(S2), "P4: 빨래하는 날 opens after stage 1, stage 2 still locked")
@@ -274,16 +274,16 @@ func _p10_stages() -> void:
 	var ids: Array[String] = []
 	for st in _campaign_stages():
 		ids.append(st.id)
-	_expect(ids.slice(10, 17) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
+	_expect(ids.slice(7, 14) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
 	# 챕터 2 (D56): 3마리부터 시작해 8마리로, 앞 판을 깨야 다음 판, 마지막은 전설 보물
 	var needs: Array[int] = []
-	var prev := "room_s10"
-	for st in _campaign_stages().slice(10, 17):
+	var prev := "h80_s07"
+	for st in _campaign_stages().slice(7, 14):
 		needs.append(Profile.needed_crew(st))
 		_expect(st.unlock_after == prev and st.chapter == 2, "P10: %s should unlock after %s (chapter %d)" % [st.id, prev, st.chapter])
 		prev = st.id
 	_expect(needs == [3, 3, 3, 3, 5, 7, 8], "P10: chapter 2 needed crew %s" % [needs])
-	var last: StageData = _campaign_stages()[16]   # 챕터 2 마지막
+	var last: StageData = _campaign_stages()[13]   # 챕터 2 마지막
 	_expect(load("res://data/items/%s.tres" % last.required.keys()[0]).is_legendary(), "P10: chapter 2 ends with a legendary treasure")
 	Profile.reset()
 	var m := await _campaign(S5, true)
@@ -453,19 +453,20 @@ func _p15_mart_map() -> void:
 	map.queue_free()
 
 
-## 정식 캠페인 판만 (시험용 판 house80_s00·mart_s01 은 빼고 순서를 본다)
+## 정식 캠페인 판만 (시험용 판 mart_s01 은 빼고 순서를 본다)
 func _campaign_stages() -> Array[StageData]:
 	var out: Array[StageData] = []
 	for st in Profile.stage_list():
-		if st.id not in ["house80_s00", "mart_s01"]:
+		if st.id not in ["mart_s01"]:
 			out.append(st)
 	return out
 
 
 ## P16 무작위 물건 (D70·D73): 필수 목표는 고정, "pool" 칸은 작전마다 같은 등급 안에서 다르게, 필수 물건은 또 안 나옴, 합계·추가 목표는 고정
+## 1980년대 집 5 (온 집안 대작전): 필수 꽃무늬 이불 + 주전자, 무작위 S1 2·S2 2·M3 1 → 합계 540, 추가 목표 460
 func _p16_random_items() -> void:
 	Profile.reset()
-	var st: StageData = load("res://data/stages/house80_s00.tres")
+	var st: StageData = load("res://data/stages/h80_s05.tres")
 	var runs: Array = []
 	for seed in [1, 2, 3]:
 		var m: Mission = MISSION.instantiate()
@@ -474,16 +475,23 @@ func _p16_random_items() -> void:
 		m.cat_enabled = false
 		add_child(m)
 		await get_tree().physics_frame
-		_expect(m.loot_ids[0] == "dial_phone", "P16: required dial phone stays fixed")
-		var pooled := m.loot_ids.slice(1)
-		_expect(not pooled.has("dial_phone"), "P16: required item not repeated in random slots (%s)" % [pooled])
-		for i in range(1, st.loot.size()):
+		var pooled: Array = []
+		var fixed: Array = []
+		for i in st.loot.size():
+			if st.loot[i].has("item"):
+				fixed.append(m.loot_ids[i])
+				_expect(m.loot_ids[i] == st.loot[i]["item"], "P16: required %s stays fixed" % st.loot[i]["item"])
+				continue
+			pooled.append(m.loot_ids[i])
 			var want: String = st.loot[i]["pool"]
 			_expect(ItemPools.pool(1, want).has(m.loot_ids[i]), "P16: slot %d is a %s item (%s)" % [i, want, m.loot_ids[i]])
+		pooled += m.hidden_ids
+		for id: String in st.required:
+			_expect(not pooled.has(id), "P16: required %s not repeated in random slots (%s)" % [id, pooled])
 		var total := 0
 		for id in m.loot_ids + m.hidden_ids:
 			total += m.item(id).value
-		_expect(total == 630 and m.stage.bonus_value == 540, "P16: tier values keep the stage total fixed (%d, goal %d)" % [total, m.stage.bonus_value])
+		_expect(total == 540 and m.stage.bonus_value == 460, "P16: tier values keep the stage total fixed (%d, goal %d)" % [total, m.stage.bonus_value])
 		runs.append(pooled)
 		m.queue_free()
 		await get_tree().process_frame

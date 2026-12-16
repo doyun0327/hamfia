@@ -1,8 +1,8 @@
 extends Node
-## 배치 편집기 [경로 검사]: 1980년대 집 판을 무작위 5번 열어 물건·뒤질 곳이 출구까지 갈 수 있는지 본다.
+## 배치 편집기 [경로 검사]: 챕터 1 (1980년대 집) 작전 7개를 무작위 5번씩 열어 물건·뒤질 곳이 출구까지 갈 수 있는지 본다.
 ## 실행: godot_console --headless --path . res://tools/map_editor/PathProbe.tscn
 
-const STAGES := ["house80_s00"]
+const STAGES := ["h80_s01", "h80_s02", "h80_s03", "h80_s04", "h80_s05", "h80_s06", "h80_s07"]
 
 
 func _ready() -> void:

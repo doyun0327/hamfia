@@ -27,8 +27,19 @@ func setup(o: Dictionary, tex: Texture2D) -> HouseProp:
 	return self
 
 
-## 뒤질 곳이 열리면 열린 그림으로 바꾸고 살짝 흔든다 (넓은 열린 그림은 가운데 맞춤)
-func set_open_texture(tex: Texture2D) -> void:
+## 뒤질 곳이 열리면 열린 그림으로 바꾸고 살짝 흔든다 (넓은 열린 그림은 가운데 맞춤).
+## flip: 납작하게 접혔다 펴지며 바뀐다 (방석이 뒤집히는 효과)
+func set_open_texture(tex: Texture2D, flip := false) -> void:
+	if flip:
+		var tf := create_tween()
+		tf.tween_property(_sprite, "scale:y", 0.05, 0.12)
+		tf.tween_callback(_swap_texture.bind(tex))
+		tf.tween_property(_sprite, "scale:y", 1.0, 0.12)
+		return
+	_swap_texture(tex)
+
+
+func _swap_texture(tex: Texture2D) -> void:
 	# 열린 문짝이 양옆으로 나와 그림이 넓어지면 가운데를 맞춘다 (1980년대 가구)
 	if _sprite.texture and tex.get_width() != _sprite.texture.get_width():
 		_sprite.position.x -= (tex.get_width() - _sprite.texture.get_width()) / 2.0

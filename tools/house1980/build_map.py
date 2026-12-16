@@ -1,4 +1,4 @@
-"""1980년대 오래된 가정집 (새 챕터 1) 맵: 바닥·벽 타일 + 사용자 가구 그림 배치 (tools/house1980/furniture.py).
+"""1980년대 오래된 가정집 (새 챕터 1) 맵: 바닥·벽 타일 + 가구 배치 (tools/house1980/layout.json, 그림 목록은 catalog.py).
 
 방 배치는 원룸(assets/chapter1_oneroom/map/map.json, 26×19칸)과 같은 크기·자리, 구역 3개:
   거실 겸 안방(main) · 주방(kitchen, 현관문이 있는 쪽) · 화장실(bath)
@@ -16,13 +16,13 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "mart"))
 import art as A  # noqa: E402  (rect, put, img, hexc 도우미)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import furniture as F  # noqa: E402
 
 # 가구 배치: tools/house1980/layout.json ([{id, sprite, x, y}], 그림 왼쪽 위 px).
 # 직접 고치거나 배치 편집기(python tools/map_editor/server.py)로 옮긴다.
-# id 가 f_/k_ 로 시작하면 뒤질 수 있는 가구 (판의 spots, build_stage.py), w_ 는 벽 장식, r_ 는 깔개.
+# 뒤질 곳·물건 자리는 build_stages.py 가 가구 그림 종류로 정한다 (id 와 무관). w_ 는 벽 장식, r_ 는 깔개.
 LAYOUT = Path(__file__).resolve().parent / "layout.json"
-PLACE = [(o["id"], o["sprite"], o["x"], o["y"]) for o in json.loads(LAYOUT.read_text(encoding="utf-8"))]
+# "scale" (선택, 기본 1): 그림 크기 배율. 1 이 아니면 props/<그림>@<퍼센트>.png 로 줄이거나 키운 복사본을 쓴다 (가장 가까운 픽셀)
+PLACE = [(o["id"], o["sprite"], o["x"], o["y"], float(o.get("scale", 1))) for o in json.loads(LAYOUT.read_text(encoding="utf-8"))]
 
 SRC = ROOT / "assets" / "chapter1_oneroom" / "map" / "map.json"
 OUT = ROOT / "assets" / "chapter1_1980s" / "map"
@@ -231,41 +231,52 @@ def main():
         walls[fd[1]][x] = -1
         coll[fd[1]][x] = 1
 
-    F.build()
     import shutil
     import catalog as CAT
     cat = CAT.catalog()
-    # 다른 챕터에서 빌린 그림은 props/챕터__이름.png 로 복사 (열린 그림도), 안 쓰게 된 복사본은 지운다
+    # 다른 챕터·사용자 그림은 props/챕터__이름.png 로 복사 (열린 그림도), 크기를 바꾼 것은 @퍼센트 복사본.
+    # 안 쓰게 된 복사본은 지운다
     used = set()
-    for _, name, _, _ in PLACE:
-        c = cat[name]
-        if c["chapter"] != "chapter1_1980s":
-            used.add(c["file"])
-            shutil.copyfile(c["path"], OUT / "props" / c["file"])
-            op = c["path"].with_name(c["path"].stem + "_open.png")
+
+    def sized(src, dst_name, scale):
+        im = Image.open(src).convert("RGBA")
+        if scale != 1:
+            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.NEAREST)
+        im.save(OUT / "props" / dst_name)
+        used.add(dst_name)
+        return im.size
+
+    objects = []
+    for oid, name, x, y, scale in PLACE:
+        p = cat[name]
+        pct = round(scale * 100)
+        scale = pct / 100
+        stem = p["file"][:-4]
+        fname = p["file"] if pct == 100 else f"{stem}@{pct}.png"
+        if p["chapter"] != "chapter1_1980s" or pct != 100:
+            w, h = sized(p["path"], fname, scale)
+            op = p["path"].with_name(p["path"].stem + "_open.png")
             if op.exists():
-                shutil.copyfile(op, OUT / "props" / c["file"].replace(".png", "_open.png"))
-                used.add(c["file"].replace(".png", "_open.png"))
-    for f in (OUT / "props").glob("*__*.png"):
+                sized(op, fname.replace(".png", "_open.png") if pct == 100 else f"{stem}_open@{pct}.png", scale)
+        else:
+            w, h = p["w"], p["h"]
+        base = y + h - 2
+        kind = p["kind"]
+        tx, ty = min(MW - 1, max(0, (x + w // 2) // TS)), min(MH - 1, max(0, base // TS))
+        room = g[ty][tx] if g[ty][tx] != "#" else "main"
+        boxes = [[round(c[0] * scale), round(c[1] * scale), max(1, round(c[2] * scale)), max(1, round(c[3] * scale))] for c in p["coll"]]
+        objects.append({
+            "id": oid, "sprite": f"props/{fname}", "x": x, "y": y, "w": w, "h": h, "scale": scale,
+            "layer": "wall_decor" if kind == "wall" else ("rugs" if kind == "rug" else "objects"), "kind": kind, "sort_y": base,
+            "collision": [[x + c[0], y + c[1], c[2], c[3]] for c in boxes] if kind == "furniture" else [],
+            "walk_under": p["walk_under"], "room": room,
+        })
+    for f in list((OUT / "props").glob("*__*.png")) + list((OUT / "props").glob("*@*.png")):
         if f.name not in used:
             f.unlink()
             imp = f.with_name(f.name + ".import")
             if imp.exists():
                 imp.unlink()
-    objects = []
-    for oid, name, x, y in PLACE:
-        p = cat[name]
-        w, h = p["w"], p["h"]
-        base = y + h - 2
-        kind = p["kind"]
-        tx, ty = min(MW - 1, max(0, (x + w // 2) // TS)), min(MH - 1, max(0, base // TS))
-        room = g[ty][tx] if g[ty][tx] != "#" else "main"
-        objects.append({
-            "id": oid, "sprite": f"props/{p['file']}", "x": x, "y": y, "w": w, "h": h,
-            "layer": "wall_decor" if kind == "wall" else ("rugs" if kind == "rug" else "objects"), "kind": kind, "sort_y": base,
-            "collision": [[x + c[0], y + c[1], c[2], c[3]] for c in p["coll"]] if kind == "furniture" else [],
-            "walk_under": p["walk_under"], "room": room,
-        })
     # 가구 위 소품(decor): 발밑이 어떤 가구 그림 안에 있으면 그 가구 바로 앞에 그린다 (인간의 집과 같은 규칙)
     for o in objects:
         if o["kind"] != "decor":

@@ -1,170 +1,211 @@
 [
  {
-  "id": "f_wardrobe",
-  "sprite": "jagae_wardrobe",
-  "x": 40,
-  "y": 34
+  "id": "d_sofarose1",
+  "sprite": "mine/sofa_rose",
+  "x": 386,
+  "y": 220,
+  "scale": 0.91
  },
  {
-  "id": "f_cabinet",
-  "sprite": "wood_cabinet",
-  "x": 142,
-  "y": 70
+  "id": "d_tvstand1",
+  "sprite": "mine/tv_stand",
+  "x": 397,
+  "y": 510,
+  "scale": 0.83
  },
  {
-  "id": "w_calendar",
-  "sprite": "calendar",
-  "x": 172,
-  "y": 32
+  "id": "d_woodcabinet1",
+  "sprite": "mine/wood_cabinet",
+  "x": 430,
+  "y": 90
  },
  {
-  "id": "w_window",
-  "sprite": "window_curtain",
-  "x": 238,
-  "y": 48
+  "id": "d_armchairrose1",
+  "sprite": "mine/armchair_rose",
+  "x": 325,
+  "y": 264,
+  "scale": 0.69
  },
  {
-  "id": "f_vanity",
-  "sprite": "vanity",
-  "x": 36,
-  "y": 190
- },
- {
-  "id": "f_bandaji",
-  "sprite": "bandaji",
-  "x": 36,
-  "y": 326
- },
- {
-  "id": "d_bedding",
-  "sprite": "bedding",
-  "x": 150,
-  "y": 236
- },
- {
-  "id": "f_drawers",
-  "sprite": "drawer_chest",
-  "x": 40,
-  "y": 496
- },
- {
-  "id": "d_fan",
-  "sprite": "fan",
-  "x": 240,
-  "y": 512
- },
- {
-  "id": "w_clock",
-  "sprite": "wall_clock",
-  "x": 330,
-  "y": 50
- },
- {
-  "id": "f_tv",
-  "sprite": "tv_stand",
-  "x": 360,
-  "y": 94
- },
- {
-  "id": "w_frame",
-  "sprite": "wall_frame",
-  "x": 470,
-  "y": 52
- },
- {
-  "id": "d_plant",
-  "sprite": "plant",
-  "x": 480,
-  "y": 116
- },
- {
-  "id": "r_rug",
-  "sprite": "rug_floral",
-  "x": 326,
-  "y": 196
- },
- {
-  "id": "d_lowtable",
-  "sprite": "low_table",
-  "x": 391,
-  "y": 236
- },
- {
-  "id": "r_cushion1",
-  "sprite": "cushion_red",
-  "x": 350,
-  "y": 250
- },
- {
-  "id": "r_cushion2",
-  "sprite": "cushion_blue",
-  "x": 478,
-  "y": 250
- },
- {
-  "id": "r_cushion3",
-  "sprite": "cushion_red",
+  "id": "d_crttv1",
+  "sprite": "mine/crt_tv",
   "x": 414,
-  "y": 282
+  "y": 441
  },
  {
-  "id": "d_sofa",
-  "sprite": "sofa_back",
-  "x": 359,
-  "y": 334
+  "id": "d_roundtable1",
+  "sprite": "mine/round_table",
+  "x": 400,
+  "y": 314
  },
  {
-  "id": "f_display",
-  "sprite": "display_cabinet",
-  "x": 340,
-  "y": 456
+  "id": "d_barleyteabottle1",
+  "sprite": "mine/barley_tea_bottle",
+  "x": 425,
+  "y": 297,
+  "scale": 1.73
  },
  {
-  "id": "k_cupboard",
-  "sprite": "cupboard",
-  "x": 580,
-  "y": 272
+  "id": "d_glasscup1",
+  "sprite": "mine/glass_cup",
+  "x": 448,
+  "y": 316,
+  "scale": 1.33
+ },
+ {
+  "id": "d_foldedquilt1",
+  "sprite": "mine/folded_quilt",
+  "x": 38,
+  "y": 450,
+  "scale": 1.65
+ },
+ {
+  "id": "w_shower1",
+  "sprite": "mine/shower",
+  "x": 577,
+  "y": 55,
+  "scale": 1.67
+ },
+ {
+  "id": "w_toiletpaper2",
+  "sprite": "mine/toilet_paper",
+  "x": 729,
+  "y": 93,
+  "scale": 1.04
+ },
+ {
+  "id": "d_washbasin1",
+  "sprite": "mine/wash_basin",
+  "x": 587,
+  "y": 164,
+  "scale": 0.55
+ },
+ {
+  "id": "w_calendar1",
+  "sprite": "mine/calendar",
+  "x": 39,
+  "y": 42,
+  "scale": 0.35
+ },
+ {
+  "id": "d_bolster21",
+  "sprite": "mine/bolster2",
+  "x": 27,
+  "y": 484
+ },
+ {
+  "id": "d_bolster1",
+  "sprite": "mine/bolster",
+  "x": 78,
+  "y": 463
+ },
+ {
+  "id": "d_heater1",
+  "sprite": "mine/heater",
+  "x": 492,
+  "y": 353,
+  "scale": 0.78
+ },
+ {
+  "id": "d_vanity1",
+  "sprite": "mine/vanity",
+  "x": 37,
+  "y": 78
+ },
+ {
+  "id": "d_slippers1",
+  "sprite": "mine/slippers",
+  "x": 761,
+  "y": 230,
+  "scale": 0.68
+ },
+ {
+  "id": "w_frame1",
+  "sprite": "mine/frame",
+  "x": 326,
+  "y": 45
+ },
+ {
+  "id": "d_jagaechest2",
+  "sprite": "mine/jagae_chest",
+  "x": 199,
+  "y": 58
+ },
+ {
+  "id": "d_toilet21",
+  "sprite": "mine/toilet2",
+  "x": 743,
+  "y": 96,
+  "scale": 0.79
+ },
+ {
+  "id": "d_cushionred1",
+  "sprite": "mine/cushion_red",
+  "x": 170,
+  "y": 364
+ },
+ {
+  "id": "d_cushionyellow1",
+  "sprite": "mine/cushion_yellow",
+  "x": 184,
+  "y": 263
+ },
+ {
+  "id": "d_cushionpink1",
+  "sprite": "mine/cushion_pink",
+  "x": 119,
+  "y": 262
+ },
+ {
+  "id": "d_lacquertable1",
+  "sprite": "mine/lacquer_table",
+  "x": 112,
+  "y": 298
+ },
+ {
+  "id": "d_cushionyellow2",
+  "sprite": "mine/cushion_yellow",
+  "x": 106,
+  "y": 366
+ },
+ {
+  "id": "d_tangerinebasket1",
+  "sprite": "mine/tangerine_basket",
+  "x": 148,
+  "y": 290
  },
  {
   "id": "k_fridge",
-  "sprite": "fridge",
-  "x": 666,
-  "y": 278
+  "sprite": "mine/fridge_flower",
+  "x": 751,
+  "y": 483,
+  "scale": 0.8
  },
  {
   "id": "k_sink",
-  "sprite": "sink",
+  "sprite": "mine/sink_counter",
+  "x": 576,
+  "y": 330,
+  "scale": 0.7
+ },
+ {
+  "id": "k_ricecooker",
+  "sprite": "mine/rice_cooker",
   "x": 580,
-  "y": 496
+  "y": 309,
+  "scale": 0.4
  },
  {
-  "id": "b_tub",
-  "sprite": "bathtub",
-  "x": 580,
-  "y": 100
+  "id": "k_range",
+  "sprite": "mine/gas_range",
+  "x": 664,
+  "y": 296,
+  "scale": 0.8
  },
  {
-  "id": "b_basin",
-  "sprite": "washbasin",
-  "x": 714,
-  "y": 110
- },
- {
-  "id": "b_toilet",
-  "sprite": "toilet",
-  "x": 752,
-  "y": 108
- },
- {
-  "id": "d_armchair1",
-  "sprite": "mine/armchair",
-  "x": 6,
-  "y": 132
- },
- {
-  "id": "d_armchair2",
-  "sprite": "mine/armchair",
-  "x": 6,
-  "y": 132
+  "id": "d_diningset1",
+  "sprite": "mine/dining_set",
+  "x": 614,
+  "y": 407
  }
 ]

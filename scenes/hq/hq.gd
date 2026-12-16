@@ -171,7 +171,7 @@ func _build() -> void:
 	tabs.position = Vector2(204, 40)
 	tabs.add_theme_constant_override("separation", 4)
 	add_child(tabs)
-	for t: Array in [["ops", "hq.tab.ops"], ["crew", "hq.tab.crew"], ["shop", "hq.tab.shop"], ["vault", "hq.tab.vault"], ["codex", "hq.tab.codex"], ["settings", "hq.tab.settings"]]:
+	for t: Array in [["ops", "hq.tab.ops"], ["crew", "hq.tab.crew"], ["shop", "hq.tab.shop"], ["vault", "hq.tab.vault"], ["codex", "hq.tab.codex"]]:
 		var key: String = t[0]
 		_tabs[key] = _button(I18n.t(t[1]), func() -> void: _set_tab(key), 72, 26)
 		tabs.add_child(_tabs[key])
@@ -247,7 +247,7 @@ func _refresh() -> void:
 	if Profile.recruits.size() > shown:
 		_crew_box.add_child(_label(" +%d" % (Profile.recruits.size() - shown), 11, GOLD))
 	# 탭 글자 (언어 변경 시)
-	for pair: Array in [["ops", "hq.tab.ops"], ["crew", "hq.tab.crew"], ["shop", "hq.tab.shop"], ["vault", "hq.tab.vault"], ["codex", "hq.tab.codex"], ["settings", "hq.tab.settings"]]:
+	for pair: Array in [["ops", "hq.tab.ops"], ["crew", "hq.tab.crew"], ["shop", "hq.tab.shop"], ["vault", "hq.tab.vault"], ["codex", "hq.tab.codex"]]:
 		if _tabs.has(pair[0]):
 			_tabs[pair[0]].text = I18n.t(pair[1])
 			_tabs[pair[0]].modulate = Color.WHITE if tab == pair[0] else Color(1, 1, 1, 0.6)
@@ -268,8 +268,6 @@ func _refresh() -> void:
 			_build_vault()
 		"codex":
 			_build_codex()
-		"settings":
-			_build_settings()
 
 
 ## 4방향 시트의 정면 대기 프레임
@@ -548,9 +546,7 @@ func _on_reset() -> void:
 		return
 	_reset_armed = false
 	_tabs["reset"].text = I18n.t("ui.from_scratch")
-	var keep_lang := Profile.language
 	Profile.reset()
-	Profile.language = keep_lang
 	Profile.save_game()
 	toast(I18n.t("ui.reset_done"))
 
@@ -642,17 +638,3 @@ func _build_codex() -> void:
 			cv.add_child(_label(I18n.t("hq.stolen_n", [n]), 9, GOOD))
 		else:
 			cv.add_child(_label(I18n.t("hq.not_stolen_yet"), 9, DIM))
-
-
-func _build_settings() -> void:
-	_content.add_child(_label(I18n.t("ui.language"), 14, GOLD))
-	_content.add_child(_label(I18n.t("hq.lang_hint"), 11, DIM))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	_content.add_child(row)
-	for pair: Array in [["ko", "lang.ko"], ["en", "lang.en"]]:
-		var code: String = pair[0]
-		var b := _button(I18n.t(pair[1]), func() -> void: I18n.set_language(code, true), 120, 32)
-		if I18n.locale == code:
-			b.modulate = Color(1.2, 1.15, 0.85)
-		row.add_child(b)

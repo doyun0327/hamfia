@@ -1,7 +1,6 @@
-"""배치에 쓸 수 있는 모든 가구·소품 그림 목록 (1980년대 집 + 인간의 집 + 마트).
+"""배치에 쓸 수 있는 모든 가구·소품 그림 목록 (사용자가 그린 1980년대 가구 + 인간의 집 + 마트).
 
 열쇠(layout.json 의 "sprite"):
-  - 1980년대 집 그림: 이름 그대로 (예: "jagae_wardrobe")  → tools/house1980/furniture.py 가 그림
   - 다른 챕터 그림: "챕터폴더/이름" (예: "chapter2_house/bed") → 맵을 만들 때 props/챕터폴더__이름.png 로 복사
 종류·충돌 상자는 그 그림을 쓰는 맵(map.json)에서 가져온다 (그림 왼쪽 위 기준 상자). 어느 맵에도 안 쓰인 그림은 가구로 보고
 아래쪽 띠를 충돌 상자로 둔다.
@@ -18,7 +17,18 @@ OWN = ROOT / "assets" / "chapter1_1980s" / "map" / "props"
 OTHER = [("mine", ROOT / "assets" / "chapter1_1980s" / "map" / "props_user"),
          ("chapter2_house", ROOT / "assets" / "chapter2_house" / "map" / "props"),
          ("chapter3_mart", ROOT / "assets" / "chapter3_mart" / "map" / "props")]
-WALL_MINE = {"calendar", "frame"}
+# 사용자 그림의 종류 (적지 않은 것은 가구). 벽: 벽면에 거는 것 / 깔개: 위로 걸어 다님 / 소품: 충돌 없음, 가구 위에 올리면 그 앞에 그림
+MINE_KIND = {
+    "calendar": "wall", "calendar_small": "wall", "frame": "wall", "shower": "wall", "toilet_paper": "wall",
+    "silk_quilt": "rug",
+    # 방석은 뒤질 곳(뒤집힘)이 될 수 있어 소품으로 둔다 (깔개는 게임에서 그림이 바뀌지 않는다). 충돌 없음 → 위로 지나간다
+    "cushion_yellow": "decor", "cushion_pink": "decor", "cushion_red": "decor", "cushion_teal": "decor",
+    "tangerine_basket": "decor",   # 밥상 위에 올려 두는 바구니 (뒤질 곳이 될 수 있다)
+    "crt_tv": "decor",
+    "rice_cooker": "decor",        # 싱크대 위에 올려 둔다 (뒤질 곳)             # TV 받침장 위에 올려 둔다
+    "barley_tea_bottle": "decor", "glass_cup": "decor", "slippers": "decor", "wash_basin": "decor",
+    "bolster": "decor", "bolster2": "decor",
+}
 
 
 def _meta_from_maps():
@@ -40,16 +50,7 @@ def _meta_from_maps():
 
 
 def catalog():
-    import furniture as F  # 1980년대 그림 정보 (그리지는 않는다)
     out = {}
-    for name, (_fn, kind, has_open, coll_h) in F.SPECS.items():
-        f = OWN / f"{name}.png"
-        if not f.exists():
-            continue
-        w, h = Image.open(f).size
-        coll = [[2, h - coll_h - 2, w - 4, coll_h]] if kind == "furniture" else []
-        out[name] = {"path": f, "chapter": "chapter1_1980s", "w": w, "h": h, "kind": kind, "coll": coll,
-                     "walk_under": False, "open": has_open, "file": f"{name}.png"}
     meta = _meta_from_maps()
     for chap, folder in OTHER:
         for f in sorted(folder.glob("*.png")):
@@ -57,8 +58,8 @@ def catalog():
                 continue
             w, h = Image.open(f).size
             m = meta.get((chap, f.stem))
-            if m is None and chap == "mine" and f.stem in WALL_MINE:
-                m = {"kind": "wall", "coll": [], "walk_under": False}
+            if m is None and chap == "mine" and f.stem in MINE_KIND:
+                m = {"kind": MINE_KIND[f.stem], "coll": [], "walk_under": False}
             if m is None:
                 ch = max(8, min(22, h // 3))
                 m = {"kind": "furniture", "coll": [[2, h - ch - 2, w - 4, ch]], "walk_under": False}

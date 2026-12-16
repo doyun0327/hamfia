@@ -61,7 +61,7 @@
   <div class="hint" style="margin-top:14px">
     왼쪽 그림을 누르면 화면 가운데에 놓여요. 끌어서 옮기고,<br>
     <kbd>←↑→↓</kbd> 1px · <kbd>Shift</kbd>+방향키 8px<br>
-    <kbd>Delete</kbd> 지우기 · <kbd>Ctrl</kbd>+<kbd>D</kbd> 복제 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기<br><br>
+    <kbd>Delete</kbd> 지우기 · <kbd>+</kbd>/<kbd>-</kbd> 크기 · <kbd>Ctrl</kbd>+<kbd>D</kbd> 복제 · <kbd>Ctrl</kbd>+<kbd>Z</kbd> 되돌리기<br><br>
     <span class="tag req">판 가구</span> 뒤질 곳·쪽지·물건 자리에 쓰이는 가구. 지워도 되고, 그 물건은 바닥으로 옮겨져요.<br>
     빨간 상자 = 벽이나 다른 가구와 겹침.<br>
     초록 점선 = 출구, 노란 칸 = 방 사이 문 (막지 마세요).<br><br>
@@ -86,16 +86,34 @@ async function load() {
   layout = S.layout; sel = null; history = [];
   bg = new Image(); bg.src = "/bg.png?" + Date.now();
   await new Promise(r => bg.onload = r);
+  await loadImages();
+  palette(); resize(); draw(); side();
+  status("불러옴 · 가구 " + layout.length + "개");
+}
+
+// 그림 목록과 그림을 새로 받는다 (그림을 새로 오려 넣으면 같은 이름이라도 바뀐 그림이 보이게)
+let IMGV = Date.now();
+async function loadImages() {
+  IMGV = Date.now();
   await Promise.all(Object.keys(S.props).map(n => new Promise(r => {
     const im = new Image(); im.onload = () => {
       imgs[n] = im;
       const c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
       const g = c.getContext("2d"); g.drawImage(im, 0, 0); alpha[n] = g.getImageData(0, 0, im.width, im.height).data; r();
-    }; im.onerror = r; im.src = S.props[n].url + "?" + Date.now();
+    }; im.onerror = r; im.src = S.props[n].url + "?" + IMGV;
   })));
-  palette(); resize(); draw(); side();
-  status("불러옴 · 가구 " + layout.length + "개");
 }
+
+// 창으로 돌아올 때마다 그림 목록을 다시 본다 (배치는 그대로 두고 그림·크기만)
+async function refreshArt() {
+  try {
+    const st = await (await fetch("/api/state")).json();
+    S.props = st.props;
+    await loadImages();
+    palette(); draw(); side();
+  } catch (e) { /* 서버가 꺼져 있으면 그대로 */ }
+}
+window.addEventListener("focus", refreshArt);
 
 function palette() {
   const p = $("palette"); p.innerHTML = "";
@@ -117,7 +135,7 @@ function fillPalette(p, q, chap) {
     const g = document.createElement("div"); g.className = "grid"; p.appendChild(g);
     for (const n of names) {
       const t = document.createElement("div"); t.className = "tile"; t.title = n + "  " + S.props[n].w + "×" + S.props[n].h + (S.props[n].open ? "  (열림 그림 있음)" : "");
-      t.innerHTML = `<div class="img"><img src="${S.props[n].url}"></div><span>${n.split("/").pop()}</span>`;
+      t.innerHTML = `<div class="img"><img src="${S.props[n].url}?${IMGV}"></div><span>${n.split("/").pop()}</span>`;
       t.onclick = () => add(n); g.appendChild(t);
     }
   }
@@ -125,7 +143,11 @@ function fillPalette(p, q, chap) {
 
 function resize() { cv.width = S.width * S.ts * Z; cv.height = S.height * S.ts * Z; cx.imageSmoothingEnabled = false; }
 const P = (n) => S.props[n];
-function colls(o) { const p = P(o.sprite); if (p.kind !== "furniture") return []; return p.coll.map(c => [o.x + c[0], o.y + c[1], c[2], c[3]]); }
+const SC = (o) => o.scale || 1;
+const OW = (o) => Math.max(1, Math.round(P(o.sprite).w * SC(o)));      // 크기 배율을 넣은 그림 폭·높이
+const OH = (o) => Math.max(1, Math.round(P(o.sprite).h * SC(o)));
+function colls(o) { const p = P(o.sprite), s = SC(o); if (p.kind !== "furniture") return [];
+  return p.coll.map(c => [o.x + Math.round(c[0] * s), o.y + Math.round(c[1] * s), Math.max(1, Math.round(c[2] * s)), Math.max(1, Math.round(c[3] * s))]); }
 function hits(a, b) { return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]; }
 function badColl(o) {
   for (const c of colls(o)) {
@@ -138,9 +160,9 @@ function badColl(o) {
 }
 function order() {
   const rank = { wall: 0, rug: 1, furniture: 2, decor: 2 };
-  const key = o => { const p = P(o.sprite); if (p.kind !== "decor") return o.y + p.h; const fx = o.x + p.w / 2, fy = o.y + p.h - 2;
-    const host = layout.filter(q => P(q.sprite).kind === "furniture" && q.x <= fx && fx < q.x + P(q.sprite).w && q.y <= fy && fy < q.y + P(q.sprite).h);
-    return host.length ? Math.max(...host.map(q => q.y + P(q.sprite).h)) + 0.01 : o.y + p.h; };
+  const key = o => { const p = P(o.sprite); if (p.kind !== "decor") return o.y + OH(o); const fx = o.x + OW(o) / 2, fy = o.y + OH(o) - 2;
+    const host = layout.filter(q => P(q.sprite).kind === "furniture" && q.x <= fx && fx < q.x + OW(q) && q.y <= fy && fy < q.y + OH(q));
+    return host.length ? Math.max(...host.map(q => q.y + OH(q))) + 0.01 : o.y + OH(o); };
   return [...layout].sort((a, b) => rank[P(a.sprite).kind] - rank[P(b.sprite).kind] || key(a) - key(b));
 }
 
@@ -148,7 +170,7 @@ function draw() {
   cx.setTransform(Z, 0, 0, Z, 0, 0);
   cx.clearRect(0, 0, cv.width, cv.height);
   cx.drawImage(bg, 0, 0);
-  for (const o of order()) if (imgs[o.sprite]) cx.drawImage(imgs[o.sprite], o.x, o.y);
+  for (const o of order()) if (imgs[o.sprite]) cx.drawImage(imgs[o.sprite], o.x, o.y, OW(o), OH(o));
   cx.lineWidth = 1 / Z;
   if ($("showGrid").checked) {
     cx.strokeStyle = "rgba(255,255,255,.12)";
@@ -164,7 +186,10 @@ function draw() {
     cx.strokeStyle = bad ? "#ff5a4e" : "rgba(120,190,255,.8)"; cx.strokeRect(...c);
   }
   if (sel) {
-    const p = P(sel.sprite); cx.strokeStyle = "#f0b44c"; cx.lineWidth = 2 / Z; cx.strokeRect(sel.x - 1, sel.y - 1, p.w + 2, p.h + 2);
+    cx.strokeStyle = "#f0b44c"; cx.lineWidth = 2 / Z; cx.strokeRect(sel.x - 1, sel.y - 1, OW(sel) + 2, OH(sel) + 2);
+    const hx = sel.x + OW(sel), hy = sel.y + OH(sel), hs = HANDLE / Z;           // 오른쪽 아래 크기 조절 손잡이
+    cx.fillStyle = "#f0b44c"; cx.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+    cx.strokeStyle = "#2a1c08"; cx.lineWidth = 1 / Z; cx.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs);
   }
   const nb = layout.filter(badColl).length;
   if (nb) status("겹친 가구 " + nb + "개 (빨간 상자)", "bad");
@@ -175,13 +200,17 @@ function side() {
   if (!sel) { el.innerHTML = '<h3>선택 없음</h3><div class="hint">맵에서 가구를 눌러 고르세요.</div>'; return; }
   const p = P(sel.sprite), req = S.required.includes(sel.id);
   el.innerHTML = `<h3>${sel.sprite.split("/").pop()}</h3><div class="hint">${CHAPTER_LABEL[p.chapter] || ""}</div>
-    <div>${req ? '<span class="tag req">판 가구</span>' : ""}<span class="tag">${KIND_LABEL[p.kind]}</span>${p.open ? '<span class="tag">열림 그림</span>' : ""}<span class="tag">${p.w}×${p.h}</span></div>
+    <div>${req ? '<span class="tag req">판 가구</span>' : ""}<span class="tag">${KIND_LABEL[p.kind]}</span>${p.open ? '<span class="tag">열림 그림</span>' : ""}<span class="tag">${OW(sel)}×${OH(sel)}</span></div>
     <div class="row"><label>id</label><input id="fid" value="${sel.id}" ${req ? "disabled" : ""}></div>${req ? '<div class="hint">뒤질 곳·물건 자리에 쓰이는 가구예요. 지우면 여기 있던 물건은 바닥으로 옮겨져요.</div>' : ""}
     <div class="row"><label>x</label><input id="fx" type="number" value="${sel.x}"></div>
     <div class="row"><label>y</label><input id="fy" type="number" value="${sel.y}"></div>
+    <div class="row"><label>크기 %</label><input id="fs" type="number" min="10" max="400" step="5" value="${Math.round(SC(sel) * 100)}"><button id="fs1">원래대로</button></div>
+    <div class="hint">원본 ${p.w}×${p.h} · 오른쪽 아래 노란 손잡이를 끌거나 <kbd>+</kbd>/<kbd>-</kbd> 로 크기 조절</div>
     <div class="row"><button id="dup">복제</button><button id="del">지우기</button></div>`;
   $("fx").onchange = e => { push(); sel.x = +e.target.value | 0; draw(); };
   $("fy").onchange = e => { push(); sel.y = +e.target.value | 0; draw(); };
+  $("fs").onchange = e => { push(); setScale(sel, (+e.target.value || 100) / 100); draw(); side(); };
+  $("fs1").onclick = () => { push(); setScale(sel, 1); draw(); side(); };
   const fid = $("fid"); if (!req) fid.onchange = e => {
     const v = e.target.value.trim().replace(/[^a-z0-9_]/gi, "_");
     if (!v || layout.some(o => o !== sel && o.id === v)) { e.target.value = sel.id; return status("그 id 는 쓸 수 없어요", "bad"); }
@@ -190,6 +219,16 @@ function side() {
   $("dup").onclick = dup; $("del").onclick = del;
 }
 
+const HANDLE = 10;
+function setScale(o, s) {
+  s = Math.min(4, Math.max(0.1, Math.round(s * 100) / 100));
+  if (s === 1) delete o.scale; else o.scale = s;
+}
+function onHandle(px, py) {
+  if (!sel) return false;
+  const r = HANDLE / Z / 2 + 1;
+  return Math.abs(px - (sel.x + OW(sel))) <= r && Math.abs(py - (sel.y + OH(sel))) <= r;
+}
 function newId(sprite) {
   const base = PREFIX[P(sprite).kind] + sprite.split("/").pop().replace(/_/g, "");
   let i = 1; while (layout.some(o => o.id === base + i)) i++; return base + i;
@@ -211,7 +250,7 @@ function del() {
 function pick(px, py) {
   const list = order().reverse();
   for (const o of list) {
-    const p = P(o.sprite), lx = px - o.x, ly = py - o.y;
+    const p = P(o.sprite), s = SC(o), lx = Math.floor((px - o.x) / s), ly = Math.floor((py - o.y) / s);
     if (lx < 0 || ly < 0 || lx >= p.w || ly >= p.h) continue;
     if (alpha[o.sprite][(ly * p.w + lx) * 4 + 3] > 0) return o;
   }
@@ -219,14 +258,25 @@ function pick(px, py) {
 }
 let drag = null;
 cv.addEventListener("mousedown", e => {
-  const r = cv.getBoundingClientRect(), px = Math.floor((e.clientX - r.left) / Z), py = Math.floor((e.clientY - r.top) / Z);
-  sel = pick(px, py);
+  const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / Z, py = (e.clientY - r.top) / Z;
+  if (onHandle(px, py)) { push(); drag = { resize: true, moved: false }; cv.style.cursor = "nwse-resize"; return; }
+  sel = pick(Math.floor(px), Math.floor(py));
   if (sel) { push(); drag = { dx: px - sel.x, dy: py - sel.y, moved: false }; cv.style.cursor = "grabbing"; }
   draw(); side();
 });
 window.addEventListener("mousemove", e => {
-  if (!drag || !sel) return;
-  const r = cv.getBoundingClientRect(), px = Math.floor((e.clientX - r.left) / Z), py = Math.floor((e.clientY - r.top) / Z);
+  if (!drag || !sel) {
+    if (sel) { const r = cv.getBoundingClientRect(); cv.style.cursor = onHandle((e.clientX - r.left) / Z, (e.clientY - r.top) / Z) ? "nwse-resize" : "default"; }
+    return;
+  }
+  const r = cv.getBoundingClientRect(), fx = (e.clientX - r.left) / Z, fy = (e.clientY - r.top) / Z;
+  if (drag.resize) {        // 왼쪽 위는 그대로, 비율 유지
+    const p = P(sel.sprite), s = Math.max((fx - sel.x) / p.w, (fy - sel.y) / p.h);
+    const before = SC(sel); setScale(sel, s);
+    if (SC(sel) !== before) { drag.moved = true; draw(); status("크기 " + Math.round(SC(sel) * 100) + "% · " + OW(sel) + "×" + OH(sel)); }
+    return;
+  }
+  const px = Math.floor(fx), py = Math.floor(fy);
   let x = px - drag.dx, y = py - drag.dy;
   if ($("snap").checked) { x = Math.round(x / 4) * 4; y = Math.round(y / 4) * 4; }
   if (x !== sel.x || y !== sel.y) { sel.x = x; sel.y = y; drag.moved = true; draw(); }
@@ -244,6 +294,7 @@ window.addEventListener("keydown", e => {
   const step = e.shiftKey ? 8 : 1, mv = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
   if (mv) { e.preventDefault(); push(); sel.x += mv[0]; sel.y += mv[1]; draw(); side(); }
   if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); }
+  if (e.key === "+" || e.key === "=" || e.key === "-") { e.preventDefault(); push(); setScale(sel, SC(sel) + (e.key === "-" ? -0.05 : 0.05)); draw(); side(); }
 });
 function undo() {
   if (!history.length) return status("되돌릴 것이 없어요");
@@ -260,7 +311,7 @@ async function post(url, body, busyText) {
 $("save").onclick = async () => {
   const r = await post("/api/save", { layout }, "맵에 반영하는 중… (20초쯤)");
   log(r.log); status(r.ok ? "맵에 반영했어요 · 이제 [경로 검사] 를 눌러 보세요" : "반영 못 함", r.ok ? "ok" : "bad");
-  if (r.ok) { bg = new Image(); bg.src = "/bg.png?" + Date.now(); bg.onload = draw; }
+  if (r.ok) { bg = new Image(); bg.src = "/bg.png?" + Date.now(); bg.onload = draw; refreshArt(); }
 };
 $("probe").onclick = async () => {
   const r = await post("/api/probe", {}, "경로 검사 중… (Godot 로 판 5번 열기)");

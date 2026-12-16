@@ -5,11 +5,14 @@ extends RefCounted
 ## 대부분은 비어 있다 → 쪽지 단서를 읽고 어디를 열지 머리를 써야 한다.
 
 var id := ""          # 맵 가구 id
+var type := ""        # 가구 그림 종류 (1980년대 집: 배치가 바뀌어도 이름·단서는 종류별 문구 spot.type.<종류>.*)
 var display_name := ""
 var crew := 1
 var time := 1.5
 var front := Vector2.ZERO
 var open_texture := ""
+var only_with_item := false   # true: 물건이 있을 때만 열린 그림으로 바뀐다 (귤 바구니·방석: 비었으면 그대로)
+var flip := false             # true: 열 때 뒤집히는 효과 (방석)
 var hint := ""
 var prop: HouseProp
 var content := ""     # 숨겨진 물건 ID ("" = 비어 있음)
@@ -19,21 +22,28 @@ var opened := false
 static func from_dict(d: Dictionary, p: HouseProp) -> SearchSpot:
 	var s := SearchSpot.new()
 	s.id = d["prop"]
+	s.type = str(d.get("type", ""))
 	s.display_name = d["name"]
 	s.crew = int(d["crew"])
 	s.time = float(d["time"])
 	s.front = d["front"]
 	s.open_texture = d["open"]
+	s.only_with_item = bool(d.get("only_with_item", false))
+	s.flip = bool(d.get("flip", false))
 	s.hint = d["hint"]
 	s.prop = p
 	return s
 
 
 func localized_name() -> String:
+	if type != "":
+		return I18n.t("spot.type.%s.name" % type, null, display_name)
 	return I18n.t("spot.%s.name" % id, null, display_name)
 
 
 func localized_hint() -> String:
+	if type != "":
+		return I18n.t("spot.type.%s.hint" % type, null, hint)
 	return I18n.t("spot.%s.hint" % id, null, hint)
 
 
