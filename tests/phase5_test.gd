@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _p14_seed_run()
 	_p15_mart_map()
 	await _p16_random_items()
+	await _p17_quit_mid_mission()
 	print("")
 	if _fails.is_empty():
 		print("PHASE5 TEST: PASS")
@@ -139,7 +140,7 @@ func _p3_shop() -> void:
 func _p4_unlock() -> void:
 	Profile.reset()
 	# 인간의 집은 챕터 1(1980년대 집) 빨간 돼지 저금통 뒤에 열린다
-	Profile.stage_records["h80_s07"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
+	Profile.stage_records["h80_s05"] = {"first_cleared": true, "best_stars": 1, "clears": 1}
 	_expect(Profile.is_unlocked(S1) and not Profile.is_unlocked(S2), "P4: only stage 1 open at start")
 	Profile.apply(Settlement.compute(_result(S1, ["sock"], true, "u1"), S1, Profile.record(S1.id)))
 	_expect(Profile.is_unlocked(S4) and not Profile.is_unlocked(S2), "P4: 빨래하는 날 opens after stage 1, stage 2 still locked")
@@ -274,16 +275,16 @@ func _p10_stages() -> void:
 	var ids: Array[String] = []
 	for st in _campaign_stages():
 		ids.append(st.id)
-	_expect(ids.slice(7, 14) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
+	_expect(ids.slice(5, 12) == ["house_s01", "house_s04", "house_s02", "house_s05", "house_s03", "house_s06", "house_s07"], "P10: stage order %s" % [ids])
 	# 챕터 2 (D56): 3마리부터 시작해 8마리로, 앞 판을 깨야 다음 판, 마지막은 전설 보물
 	var needs: Array[int] = []
-	var prev := "h80_s07"
-	for st in _campaign_stages().slice(7, 14):
+	var prev := "h80_s05"
+	for st in _campaign_stages().slice(5, 12):
 		needs.append(Profile.needed_crew(st))
 		_expect(st.unlock_after == prev and st.chapter == 2, "P10: %s should unlock after %s (chapter %d)" % [st.id, prev, st.chapter])
 		prev = st.id
 	_expect(needs == [3, 3, 3, 3, 5, 7, 8], "P10: chapter 2 needed crew %s" % [needs])
-	var last: StageData = _campaign_stages()[13]   # 챕터 2 마지막
+	var last: StageData = _campaign_stages()[11]   # 챕터 2 마지막
 	_expect(load("res://data/items/%s.tres" % last.required.keys()[0]).is_legendary(), "P10: chapter 2 ends with a legendary treasure")
 	Profile.reset()
 	var m := await _campaign(S5, true)
@@ -463,10 +464,10 @@ func _campaign_stages() -> Array[StageData]:
 
 
 ## P16 무작위 물건 (D70·D73): 필수 목표는 고정, "pool" 칸은 작전마다 같은 등급 안에서 다르게, 필수 물건은 또 안 나옴, 합계·추가 목표는 고정
-## 1980년대 집 5 (온 집안 대작전): 필수 꽃무늬 이불 + 주전자, 무작위 S1 2·S2 2·M3 1 → 합계 540, 추가 목표 460
+## 1980년대 집 4 (온 집안 대작전): 바닥에 꽃무늬 이불, 가구 안에 주전자(필수) + 무작위 S1·M3 → 합계 390, 추가 목표 330
 func _p16_random_items() -> void:
 	Profile.reset()
-	var st: StageData = load("res://data/stages/h80_s05.tres")
+	var st: StageData = load("res://data/stages/h80_s04.tres")
 	var runs: Array = []
 	for seed in [1, 2, 3]:
 		var m: Mission = MISSION.instantiate()
@@ -485,15 +486,33 @@ func _p16_random_items() -> void:
 			pooled.append(m.loot_ids[i])
 			var want: String = st.loot[i]["pool"]
 			_expect(ItemPools.pool(1, want).has(m.loot_ids[i]), "P16: slot %d is a %s item (%s)" % [i, want, m.loot_ids[i]])
-		pooled += m.hidden_ids
+		for hi in st.hidden.size():   # 숨긴 칸 중 무작위 칸만 (필수 물건을 숨긴 칸은 빼고)
+			if st.hidden[hi].has("pool"):
+				pooled.append(m.hidden_ids[hi])
 		for id: String in st.required:
 			_expect(not pooled.has(id), "P16: required %s not repeated in random slots (%s)" % [id, pooled])
 		var total := 0
 		for id in m.loot_ids + m.hidden_ids:
 			total += m.item(id).value
-		_expect(total == 540 and m.stage.bonus_value == 460, "P16: tier values keep the stage total fixed (%d, goal %d)" % [total, m.stage.bonus_value])
+		_expect(total == 390 and m.stage.bonus_value == 330, "P16: tier values keep the stage total fixed (%d, goal %d)" % [total, m.stage.bonus_value])
 		runs.append(pooled)
 		m.queue_free()
 		await get_tree().process_frame
 	_expect(runs[0] != runs[1] or runs[1] != runs[2], "P16: random slots differ between runs")
 	print("[P16] random items: %s" % [runs[0]])
+
+
+## P17 작전 중에 게임을 끄면: 이미 옮긴 물건만 실패 비율(40%)로 정산, 판은 깬 것으로 치지 않음, 저장에 남음
+func _p17_quit_mid_mission() -> void:
+	Profile.reset()
+	var st: StageData = load("res://data/stages/h80_s02.tres")
+	var m := await _campaign(st)
+	var spoon: ItemData = load("res://data/items/spoon.tres")
+	m.claimed.append(spoon)   # 필수(양은냄비)는 못 옮기고 숟가락(30)만 현관까지 옮겨 둔 상태
+	m.notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	_expect(not m.running and m.result != null and not m.result.success, "P17: closing the game ends the mission as a failure")
+	_expect(Profile.seeds == 12, "P17: secured items pay 40%% on quit (30 -> 12), got %d" % Profile.seeds)
+	_expect(not bool(Profile.record(st.id)["first_cleared"]), "P17: quitting does not clear the stage")
+	print("[P17] quit mid-mission: seeds %d, cleared %s" % [Profile.seeds, Profile.record(st.id)["first_cleared"]])
+	m.queue_free()
+	await get_tree().process_frame

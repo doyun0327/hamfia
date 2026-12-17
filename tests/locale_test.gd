@@ -67,8 +67,8 @@ func _q_language_persist() -> void:
 
 
 func _q_sample_strings() -> void:
-	_expect(I18n.t("mission.start", ["Sock ×1"]).contains("Heist"), "Q4: en mission.start")
-	_expect(I18n.t("hud.btn.action") != "", "Q4: en hud button")
+	_expect(I18n.t("mission.start") == "Clear the House!", "Q4: en mission.start")
+	_expect(I18n.t("hud.bar.act") == "Action", "Q4: en hud button")
 	var it: ItemData = load("res://data/items/sock.tres")
 	_expect(it.localized_name() != "" and it.localized_name() != it.display_name, "Q4: item name in English (%s)" % it.localized_name())
 	var st: StageData = load("res://data/stages/room_s01.tres")

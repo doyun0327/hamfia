@@ -161,7 +161,8 @@ func _ready() -> void:
 	if seed_run:
 		toast(I18n.t("seedrun.start", [SeedRun.POUCH_CAP]) if Profile.seed_run_open_today() or not campaign else I18n.t("seedrun.start_practice"))
 	else:
-		toast(I18n.t("mission.start", [required_text()]))
+		# 목표 물건 이름은 말하지 않는다: 왼쪽 위 목표 칸의 실루엣을 보고 추리 (사용자 요청 2026-12-17)
+		toast(I18n.t("mission.start"))
 	if DebugCapture.has_arg("autopilot"):
 		start_autopilot(demo_path())
 	elif DebugCapture.has_arg("demo"):
@@ -296,6 +297,26 @@ func _hide_loot() -> void:
 		if free.is_empty():
 			continue
 		free[rng.randi_range(0, free.size() - 1)].content = hidden_ids[hi]
+	_pick_searchable(rng)
+
+
+## 작전마다 뒤질 수 있는 가구를 다르게: 물건이 숨은 곳은 모두 남기고, 빈 곳은 searchable_share 만큼만 무작위로 남긴다.
+## 빠진 가구는 맵에 그대로 있지만 뒤질 수 없다 (안내·반짝임 없음)
+func _pick_searchable(rng: RandomNumberGenerator) -> void:
+	if stage.searchable_share <= 0.0:
+		return
+	var empty: Array[SearchSpot] = []
+	for sp in spots:
+		if sp.content == "" and not sp.has_meta("locked"):
+			empty.append(sp)
+	var keep := clampi(roundi(empty.size() * stage.searchable_share), mini(2, empty.size()), empty.size())
+	for i in range(empty.size() - 1, 0, -1):   # 섞기 (같은 rng: 시드가 같으면 같은 결과)
+		var j := rng.randi_range(0, i)
+		var t := empty[i]
+		empty[i] = empty[j]
+		empty[j] = t
+	for sp in empty.slice(keep):
+		spots.erase(sp)
 
 
 ## 쪽지: 지금 판에서 그 물건을 숨긴 곳을 돌려 말한다
@@ -1054,6 +1075,13 @@ func _drop_short_teams() -> void:
 			var danger := _team_in_danger(t)
 			t.cancel(danger)
 			toast(I18n.t("mission.drop_short", [t.loot.item.localized_name()]))
+
+
+## 작전 중에 게임을 끄면 실패로 정산한다: 이미 현관까지 옮긴 물건만 실패 비율(40%)로, 첫 클리어·별 보상 없음 (사용자 요청 2026-12-17).
+## 들고 있던 물건과 집 안에 남은 물건은 0. 연습(캠페인 밖)·해씨 줍기 판은 그대로 (정산 없음 / 해씨 규칙)
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and running and campaign and not seed_run:
+		finish(false)
 
 
 func finish(escaped: bool) -> void:

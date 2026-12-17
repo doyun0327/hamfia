@@ -10,7 +10,7 @@ place_name = "1980년대 오래된 가정집"
 map = "house_1980"
 chapter = 1
 order = 1
-description = "주방만 열려 있어요. 바닥의 성냥갑을 들고 현관으로!"
+description = "주방에서 성냥갑을 찾아요!"
 unlock_after = ""
 first_clear_reward = 270
 time_limit = 150.0
@@ -22,17 +22,13 @@ time_events = {
 required = {
 "matchbox": 1
 }
-bonus_value = 50
+bonus_value = 130
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{
-"item": "matchbox",
+"pool": "S1",
 "pos": Vector2(600, 552),
 "show": Vector2(600, 552)
-}, {
-"pool": "S1",
-"pos": Vector2(760, 392),
-"show": Vector2(760, 392)
 }]
 spots = [{
 "prop": "k_fridge",
@@ -40,8 +36,8 @@ spots = [{
 "name": "fridge_flower",
 "crew": 2,
 "time": 2.0,
-"front": Vector2(776, 544),
-"open": "mine__fridge_flower_open@80",
+"front": Vector2(775, 542),
+"open": "mine__fridge_flower_open@88",
 "hint": ""
 }, {
 "prop": "k_sink",
@@ -50,7 +46,7 @@ spots = [{
 "crew": 1,
 "time": 1.5,
 "front": Vector2(621, 401),
-"open": "mine__sink_counter_open@70",
+"open": "mine__sink_counter_open@87",
 "hint": ""
 }, {
 "prop": "k_ricecooker",
@@ -58,8 +54,8 @@ spots = [{
 "name": "rice_cooker",
 "crew": 1,
 "time": 1.2,
-"front": Vector2(591, 373),
-"open": "mine__rice_cooker_open@40",
+"front": Vector2(591, 397),
+"open": "mine__rice_cooker_open@44",
 "hint": ""
 }, {
 "prop": "k_range",
@@ -67,15 +63,25 @@ spots = [{
 "name": "gas_range",
 "crew": 1,
 "time": 1.5,
-"front": Vector2(689, 402),
-"open": "mine__gas_range_open@80",
+"front": Vector2(690, 398),
+"open": "mine__gas_range_open@98",
 "hint": ""
 }]
-hidden = []
+hidden = [{
+"item": "matchbox",
+"spots": ["k_sink", "k_ricecooker", "k_range"]
+}, {
+"pool": "S1",
+"spots": ["k_sink", "k_ricecooker", "k_range"]
+}, {
+"pool": "S2",
+"spots": ["k_sink", "k_ricecooker", "k_range"]
+}]
 notes = []
-cat_patrol = [Vector2(616, 408), Vector2(696, 456), Vector2(664, 520), Vector2(680, 408)]
-cat_speed = 0.70
+cat_patrol = [Vector2(760, 392), Vector2(616, 408), Vector2(696, 456), Vector2(664, 520)]
+cat_speed = 0.60
 cat = true
 cat_chase = false
 tutorial = true
 open_rooms = ["kitchen"]
+searchable_share = 0.00

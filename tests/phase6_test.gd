@@ -1,5 +1,5 @@
 extends Node
-## Phase 6 자동 검증: 챕터 1 1980년대 오래된 가정집 (작전 7개) (화면 없이 실행)
+## Phase 6 자동 검증: 챕터 1 1980년대 오래된 가정집 (작전 5개) (화면 없이 실행)
 ## 고양이 추격·가구 위 물건·보따리(Q2b·Q2c·Q6)는 예전 원룸 판(room_s*, 캠페인에서는 빠짐)으로 계속 본다
 ##   Godot --headless --path . --fixed-fps 60 res://tests/Phase6Test.tscn
 ## 저장 파일은 건드리지 않는다 (Profile.autosave = false).
@@ -9,16 +9,16 @@ extends Node
 ##  Q2c 가구 위 물건: 침대 위 휴대폰·책상 위 머그컵·탁자 위 리모컨을 그림 앞에 서서도 집을 수 있음
 ##  Q3 경제 (계획서 §5.3 검증 1~5): 필수 목표만 하고 돈이 되면 바로 영입 → 재도전 없이 스테이지마다 필요 인원 충족,
 ##     손목시계는 LV.1 5마리 전원. 최초 획득 1,500 + 금고 기록, 다시 하면 반복 500 (최초 보상 중복 없음)
-##  Q4 실제 작전: 원룸 1, 대장 혼자 양말을 출입구로 → 성공, 300해씨, 2번 열림 (1번부터 느린 고양이)
+##  Q4 실제 작전: 1980년대 집 1, 대장 혼자 주방 가구를 열어 성냥갑을 꺼내 출입구로 → 성공, 300해씨, 2판 열림
 ##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
 const MISSION := preload("res://scenes/mission/Mission.tscn")
-const ROOM_STAGES := ["h80_s01", "h80_s02", "h80_s03", "h80_s04", "h80_s05", "h80_s06", "h80_s07"]
-const NEED := [1, 2, 2, 3, 3, 3, 5]
-const FINAL := "h80_s07"
+const ROOM_STAGES := ["h80_s01", "h80_s02", "h80_s03", "h80_s04", "h80_s05"]
+const NEED := [1, 2, 3, 3, 5]
+const FINAL := "h80_s05"
 const LEGEND := "red_piggy_bank"
 const RECRUIT_ORDER := ["golden", "white", "gray", "black", "cream", "cocoa", "orange", "silver", "choco"]
 
@@ -69,8 +69,8 @@ func _q1_list() -> void:
 	var ids: Array[String] = []
 	for st in _campaign_stages():
 		ids.append(st.id)
-	_expect(ids.slice(0, 7) == Array(ROOM_STAGES, TYPE_STRING, "", null), "Q1: chapter 1 should come first: %s" % [ids])
-	_expect(ids.size() == 14 and ids[7] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
+	_expect(ids.slice(0, 5) == Array(ROOM_STAGES, TYPE_STRING, "", null), "Q1: chapter 1 should come first: %s" % [ids])
+	_expect(ids.size() == 12 and ids[5] == "house_s01", "Q1: house stages after chapter 1: %s" % [ids])
 	_expect(Profile.is_unlocked(_stage(ROOM_STAGES[0])) and not Profile.is_unlocked(_stage(ROOM_STAGES[1])), "Q1: only stage 1 open at start")
 	_expect(not Profile.is_unlocked(_stage("house_s01")), "Q1: house locked at start")
 	var needs: Array[int] = []
@@ -81,12 +81,12 @@ func _q1_list() -> void:
 	_expect(needs == Array(NEED, TYPE_INT, "", null), "Q1: needed crew %s" % [needs])
 	_expect(_stage(ROOM_STAGES[0]).cat and _stage(ROOM_STAGES[0]).cat_speed < _stage(ROOM_STAGES[1]).cat_speed, "Q1: a slow cat from the very first mission")
 	for i in ROOM_STAGES.size():
-		_expect(_stage(ROOM_STAGES[i]).cat_chase == (i >= 4), "Q1: %s cat_chase should be %s" % [ROOM_STAGES[i], i >= 4])
+		_expect(_stage(ROOM_STAGES[i]).cat_chase == (i >= 3), "Q1: %s cat_chase should be %s" % [ROOM_STAGES[i], i >= 3])
 	# 열린 방: 주방 → +거실 → +안방 → 집 전체 (판마다 넓어진다)
 	var rooms: Array = []
 	for id: String in ROOM_STAGES:
 		rooms.append(_stage(id).open_rooms.size())
-	_expect(rooms == [1, 1, 2, 3, 0, 0, 0], "Q1: open rooms grow kitchen → all %s" % [rooms])
+	_expect(rooms == [1, 2, 3, 0, 0], "Q1: open rooms grow kitchen → all %s" % [rooms])
 	Profile.stage_records[FINAL] = {"first_cleared": true, "best_stars": 1, "clears": 1}
 	_expect(Profile.is_unlocked(_stage("house_s01")), "Q1: house opens after the red piggy bank")
 	print("[Q1] stages: %s ... (%d) need %s" % [ids.slice(0, 3), ids.size(), needs])
@@ -238,7 +238,19 @@ func _q4_first_mission() -> void:
 		if tut and not seen_steps.has(tut.step):
 			seen_steps.append(tut.step)
 	get_tree().physics_frame.connect(track)
-	var sock: Loot = null   # 1980년대 집 1: 성냥갑
+	# 1980년대 집 1: 성냥갑은 주방 가구 안에 숨어 있다 → 그 가구 앞으로 가서 연다 (튜토리얼 화살표가 가리키는 곳)
+	var sp := m.spot_with("matchbox")
+	_expect(sp != null and sp.crew == 1, "Q4: the matchbox should be hidden in furniture one hamster can open")
+	_expect(tut.call("_sock_pos") == sp.front, "Q4: tutorial arrow (step 2) points at the hiding furniture")
+	await _go(m, sp.front)
+	await _frames(20)
+	_expect(m.start_search(sp), "Q4: search %s" % sp.id)
+	for i in 60 * 6:
+		await get_tree().physics_frame
+		if sp.opened:
+			break
+	await _frames(40)
+	var sock: Loot = null
 	for l in m.loots:
 		if l.item.id == "matchbox":
 			sock = l
@@ -311,7 +323,7 @@ func _q5_watch() -> void:
 	await _close(m)
 
 
-## 대장 옆(40px)에 고양이를 두고 2초: 1~5 작전은 제자리에서 쳐다보기만, 6부터는 쫓아온다
+## 대장 옆(40px)에 고양이를 두고 2초: 쫓지 않는 판은 눈치("?")만 채고 다가오지 않음 (순찰은 계속), 쫓는 판은 쫓아온다
 func _q2b_no_chase() -> void:
 	for id: String in ["room_s02", "room_s06"]:
 		var m := await _open(_stage(id), 0, true)

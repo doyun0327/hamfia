@@ -37,6 +37,9 @@ extends Resource
 ## 뒤질 곳 (가구를 열어야 안이 보인다):
 ## {prop(맵 가구 id), name, crew(필요 인원), time(초), front(서는 자리), open(열린 그림 이름), hint(쪽지 문구)}
 @export var spots := []
+## 뒤질 수 있는 가구를 작전마다 다르게 (0 = 모두 뒤질 수 있음). 0.4 면 물건이 숨은 곳 + 나머지 빈 곳 중 40% 만
+## 뒤질 수 있고, 나머지 가구는 그냥 배경 (같은 판이라도 할 때마다 바뀐다)
+@export var searchable_share := 0.0
 ## 숨길 물건: {item, spots(후보 뒤질 곳 id 목록)} — 판마다 후보 중 하나에 무작위로 숨긴다
 @export var hidden := []
 ## 집사의 쪽지: {pos(읽는 자리), mark(그림 표시 자리), name, about(어느 숨긴 물건의 단서인지)}

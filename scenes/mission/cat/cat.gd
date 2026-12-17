@@ -37,7 +37,7 @@ var _calm_t := 0.0
 var _last_alert := ""
 ## 스테이지마다 다른 고양이 빠르기
 var speed_mult := 1.0
-## false 면 쫓아오지 않는다 (챕터 1 앞 작전): 햄스터를 보면 그 자리에 멈춰 쳐다보기만 하고,
+## false 면 쫓아오지 않는다 (챕터 1 앞 작전): 햄스터를 봐도 멈추지 않고 순찰을 계속하며,
 ## 햄스터가 바로 앞(POUNCE)까지 와야 잡는다
 var can_chase := true
 ## 고양이 간식: 간식 자리로 가서 먹는 동안 햄스터를 신경 쓰지 않는다
@@ -297,11 +297,11 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 			_suspect_t = SUSPECT_TIME_CALM if _calm_t > 0.0 else SUSPECT_TIME
 			_set_alert("suspect")
 		elif mode == Mode.SUSPECT and not can_chase:
-			# 멈춰서 쳐다보기만 (다가오지 않음). 부딪칠 만큼 가까우면 잡는다
+			# 쫓지 않는 판: 눈치는 채지만("?") 멈추지 않고 순찰을 계속한다 (고양이는 아이템 없이는 서지 않는다).
+			# 순찰 길에서 부딪칠 만큼 가까워지면 잡는다
 			var to := seen.global_position - global_position
-			if to.length() > 0.01:
-				facing = to.normalized()
 			_suspect_t = 0.7
+			_patrol(delta)
 			if to.length() <= POUNCE:
 				mode = Mode.RECOVER
 				_recover_t = CAPTURE_PAUSE
@@ -321,6 +321,7 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 				_set_alert("capture")
 				return seen
 	else:
+		# 놓쳤을 때도 그 자리에 서 있지 않고 순찰 길로 걸어간다 (멈추는 건 간식·뽁뽁이 같은 아이템 때문일 때만)
 		if mode == Mode.CHASE:
 			_lost_t += delta
 			if _lost_t > 1.4:
@@ -331,8 +332,7 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 			if _suspect_t <= 0.0:
 				mode = Mode.PATROL
 				_set_alert("patrol")
-		else:
-			_patrol(delta)
+		_patrol(delta)
 	return null
 
 

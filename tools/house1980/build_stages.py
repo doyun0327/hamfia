@@ -1,7 +1,7 @@
-"""챕터 1 (1980년대 오래된 가정집) 작전 7개를 만든다 — 가구 배치(layout.json → map.json)를 읽어 자리를 정한다.
+"""챕터 1 (1980년대 오래된 가정집) 작전 5개를 만든다 — 가구 배치(layout.json → map.json)를 읽어 자리를 정한다.
 
 사용: python tools/house1980/build_stages.py   (가구를 옮긴 뒤 build_map.py 다음에 다시 돌리면 자리가 따라간다)
-  → data/stages/h80_s01.tres ... h80_s07.tres
+  → data/stages/h80_s01.tres ... h80_s05.tres
 
 자리 정하는 규칙 (가구 배치가 바뀌어도 판이 깨지지 않게):
   - 뒤질 곳: 열린 방에 놓인 가구 중 SPOT_TYPES 에 있는 그림 (자개장·냉장고·밥솥·방석…). 이름·쪽지 단서는 그림 종류별 문구
@@ -31,10 +31,14 @@ SPOT_TYPES = {
     "jagae_chest": (2, 2.5, []), "jagae_sideboard": (2, 2.0, []), "jagae_wardrobe": (2, 2.5, []),
     "wood_cabinet": (1, 2.0, []), "tv_stand": (1, 1.5, []), "vanity": (1, 1.5, []), "vanity_small": (1, 1.5, []),
     "drawer_chest": (1, 1.5, []), "bandaji": (2, 2.0, []), "bath_cabinet": (1, 1.2, []),
+    # 화장실: 변기 물탱크·대야·슬리퍼·휴지걸이·샤워기·세면대 (열린 그림 없음 → 열면 흔들리기만)
+    "toilet2": (1, 1.5, []), "toilet": (1, 1.5, []), "wash_basin": (1, 1.0, []), "slippers": (1, 0.8, []),
+    "toilet_paper": (1, 1.0, []), "shower": (1, 1.0, []), "washbasin": (1, 1.2, []),
 }
 # 위에 물건을 올려 둘 수 있는 가구 (윗면 높이 = 그림 위에서 이 비율)
 SURFACES = {"lacquer_table": 0.25, "round_table": 0.2, "side_table": 0.2, "long_table": 0.25, "tv_stand": 0.3,
             "drawer_chest": 0.15, "dining_set": 0.35}
+SEARCHABLE_SHARE = 0.4
 EVENTS = {60: "남은 시간 1분!", 30: "집사가 집 근처에 도착했어요!", 10: "현관문 밖에서 발소리가 들려요…"}
 
 KITCHEN = ["kitchen"]
@@ -44,33 +48,28 @@ ALL = []   # 비면 집 전체 (화장실까지)
 
 # 작전 7개. required: [(물건, 자리 "top"/"floor"/"hidden")], extra: 보이는 무작위 물건 [(등급, 자리)],
 # hidden: 숨긴 무작위 물건 등급, notes: 쪽지 수 (숨긴 물건 앞에서부터 하나씩 단서)
+# 챕터 1 은 5판 (사용자 요청 2026-12-17): 주방 → 주방+거실 → +안방 → 전체(추격 시작) → 빨간 돼지 저금통.
+# 고양이 빠르기: 느리게 0.60 에서 판마다 0.04 씩만 오른다.
+# 판마다 물건 4개: 필수 물건은 언제나 가구 안 (열어야 나온다), 바닥에 보이는 물건은 1~2판에만 1개 (무작위)
 STAGES = [
-    dict(n=1, name="첫 잠입", first=270, time=150, rooms=KITCHEN, cat_speed=0.7, chase=False, tutorial=True,
-         required=[("matchbox", "floor")], extra=[("S1", "floor")], hidden=[], notes=0),
-    dict(n=2, name="부엌 털이", first=140, time=150, rooms=KITCHEN, cat_speed=0.8, chase=False,
-         required=[("pot", "floor")], extra=[("S1", "top"), ("S1", "floor")], hidden=["S2"], notes=0),
-    dict(n=3, name="따르릉 다이얼 전화기", first=180, time=160, rooms=LIVING, cat_speed=0.85, chase=False,
-         required=[("dial_phone", "top")], extra=[("S1", "floor"), ("S2", "top")], hidden=["S1", "S2"], notes=1),
-    dict(n=4, name="안방으로", first=200, time=170, rooms=BEDROOM, cat_speed=0.9, chase=False,
-         required=[("radio", "floor")], extra=[("S1", "top"), ("S2", "floor")], hidden=["S1", "M3"], notes=1),
-    dict(n=5, name="온 집안 대작전", first=220, time=170, rooms=ALL, cat_speed=1.0, chase=True,
-         required=[("blanket", "floor"), ("kettle", "top")], extra=[("S1", "floor"), ("S2", "top")],
-         hidden=["S1", "S2", "M3"], notes=2),
-    dict(n=6, name="시계와 경대", first=300, time=180, rooms=ALL, cat_speed=1.1, chase=True,
-         required=[("mantel_clock", "floor"), ("vanity", "hidden")], extra=[("S2", "top"), ("S1", "floor")],
-         hidden=["S1", "S2"], notes=2),
-    dict(n=7, name="빨간 돼지 저금통", first=0, time=180, rooms=ALL, cat_speed=1.15, chase=True,
-         required=[("red_piggy_bank", "hidden")], extra=[("S1", "floor"), ("S2", "top"), ("M3", "floor")],
-         hidden=["S1"], notes=2),
+    dict(n=1, name="첫 잠입", first=270, time=150, rooms=KITCHEN, cat_speed=0.6, chase=False, tutorial=True,
+         required=[("matchbox", "hidden")], extra=[("S1", "floor")], hidden=["S1", "S2"], notes=0),
+    dict(n=2, name="따르릉 다이얼 전화기", first=340, time=160, rooms=LIVING, cat_speed=0.64, chase=False,
+         required=[("dial_phone", "hidden")], extra=[("S1", "floor")], hidden=["S2", "S1"], notes=1),
+    dict(n=3, name="안방으로", first=350, time=170, rooms=BEDROOM, cat_speed=0.68, chase=False,
+         required=[("radio", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=1),
+    dict(n=4, name="온 집안 대작전", first=450, time=170, rooms=ALL, cat_speed=0.72, chase=True,
+         required=[("blanket", "hidden"), ("kettle", "hidden")], extra=[], hidden=["S1", "M3"], notes=2),
+    dict(n=5, name="빨간 돼지 저금통", first=0, time=180, rooms=ALL, cat_speed=0.76, chase=True,
+         required=[("red_piggy_bank", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=2),
 ]
+# 작전실 한 줄 설명 (카드에서 잘리지 않게 짧게). 챕터 1 은 필수 물건 이름을 그대로 알려 주고, 챕터 2 부터는 힌트만 (사용자 요청 2026-12-17)
 DESC = {   # 한국어 원문 (화면에는 en.json stage.h80_sNN.desc 가 나온다)
-    1: "주방만 열려 있어요. 바닥의 성냥갑을 들고 현관으로!",
-    2: "양은냄비는 둘이 들어야 해요. 밥솥·싱크대 안도 뒤져 봐요",
-    3: "거실이 열렸어요. 탁자 위 다이얼 전화기를 가져와요. 액자 쪽지가 숨긴 곳을 알려 줘요",
-    4: "안방까지! 카세트 라디오는 세 마리가 함께 들어요",
-    5: "화장실까지 집 전체가 열렸어요. 이제 고양이가 쫓아와요",
-    6: "탁상시계는 보이는데 경대는 어딘가 숨겨져 있대요",
-    7: "챕터 1 최종 작전! 빨간 돼지 저금통은 다섯 마리 전원이 들어야 해요",
+    1: "주방에서 성냥갑을 찾아요!",
+    2: "다이얼 전화기를 찾아요. 쪽지가 단서예요!",
+    3: "카세트 라디오를 찾아요. 세 마리가 필요해요!",
+    4: "꽃무늬 이불과 주전자를 찾아요. 고양이 조심!",
+    5: "마지막 작전! 빨간 돼지 저금통을 다섯 마리가 함께!",
 }
 
 
@@ -207,7 +206,11 @@ def front(o):
     p = (cx, int(base) + 16)
     if blocked(p, 6):
         p = (cx, (c[1] if c else int(o["sort_y"])) - 12)
-    return p
+    # 벽에 거는 것(휴지걸이·샤워기)처럼 앞이 벽이면 아래로 내려가며 처음 나오는 빈 바닥
+    y = p[1]
+    while blocked((cx, y), 6, edges=False) and y < MAP["height"] * TS - 8:
+        y += 8
+    return (cx, y)
 
 
 def open_name(o):
@@ -246,6 +249,12 @@ def build(st):
     spot_ids = [o["id"] for o in spot_objs]
     # 큰 물건(M)은 앞이 넓게 비어 있는 뒤질 곳에만 숨긴다 (좁은 틈에서는 큰 물건을 못 끌고 나온다)
     wide_ids = [o["id"] for o in spot_objs if not blocked(front(o), 22)]
+    # 숨길 곳은 그 판의 인원으로 열 수 있는 가구만 (1판은 대장 혼자: 1마리로 여는 곳, 그다음 판은 필요 인원 + 1까지)
+    need = max(item_crew(i) for i, _ in st["required"])
+    cap = need if st["n"] == 1 else need + 1
+    openable = {o["id"] for o in spot_objs if SPOT_TYPES[sprite_type(o)][0] <= cap}
+    spot_ids = [i for i in spot_ids if i in openable]
+    wide_ids = [i for i in wide_ids if i in openable]
     cands = lambda size: wide_ids if size == "M" else spot_ids
     for item, where in st["required"]:
         if where == "hidden" and cands(item_size(item)):
@@ -301,6 +310,8 @@ def build(st):
         "cat": "true", "cat_chase": "true" if st["chase"] else "false",
         "tutorial": "true" if st.get("tutorial") else "false",
         "open_rooms": "[" + ", ".join(Q(r) for r in rooms) + "]",
+        # 안방이 열리는 3판부터 (가구가 많아지면) 빈 가구의 40% 만 뒤질 수 있게: 같은 판이라도 할 때마다 열리는 곳이 바뀐다
+        "searchable_share": "%.2f" % (SEARCHABLE_SHARE if st["n"] >= 3 else 0.0),
     }
     lines = ['[gd_resource type="Resource" script_class="StageData" format=3]', "",
              '[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]', "",
@@ -308,6 +319,12 @@ def build(st):
     (ROOT / "data" / "stages" / f"{sid}.tres").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"{sid}: 방 {rooms or '전체'} · 보이는 물건 {len(loot)} · 뒤질 곳 {len(spots)} · 숨긴 {len(hidden)} · 쪽지 {len(notes)}"
           f" · 합계 {total} 목표 {bonus}" + ("  ! " + "; ".join(warn) if warn else ""))
+
+
+def item_crew(iid):
+    import re
+    s = (ROOT / "data" / "items" / f"{iid}.tres").read_text(encoding="utf-8")
+    return int(re.search(r"^min_carriers = (\d+)", s, re.M).group(1))
 
 
 def item_size(iid):

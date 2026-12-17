@@ -144,6 +144,37 @@ def face_tiles(theme, end):
     return [s.crop((0, k * TS, TS, (k + 1) * TS)) for k in range(3)]
 
 
+HIRES = ROOT / "build" / "furniture_user" / "hires"
+
+
+def draw_at(src, size, colors=48):
+    """그림을 최종 크기로 다시 그리기: 알파를 곱한 면적 평균으로 줄이고 → 색 수 제한 → 반투명 없이 딱 끊기.
+    모든 가구가 화면에서 1픽셀 = 1픽셀이 되어 선명함이 고르게 된다"""
+    r, g, b, a = src.split()
+    pre = Image.composite(Image.merge("RGB", (r, g, b)), Image.new("RGB", src.size, (0, 0, 0)), a).resize(size, Image.BOX)
+    al = a.resize(size, Image.BOX)
+    pp, pa = pre.load(), al.load()
+    rgb = Image.new("RGB", size, (0, 0, 0))
+    pr = rgb.load()
+    for y in range(size[1]):
+        for x in range(size[0]):
+            av = pa[x, y]
+            if av:
+                c = pp[x, y]
+                pr[x, y] = (min(255, c[0] * 255 // av), min(255, c[1] * 255 // av), min(255, c[2] * 255 // av))
+    mask = al.point(lambda v: 255 if v >= 128 else 0)
+    # 색 줄이기는 보이는 칸의 색으로만 (투명 칸의 검정이 팔레트를 차지하지 않게)
+    opaque = [pr[x, y] for y in range(size[1]) for x in range(size[0]) if mask.getpixel((x, y))]
+    if opaque:
+        sample = Image.new("RGB", (len(opaque), 1))
+        sample.putdata(opaque)
+        pal = sample.quantize(min(colors, len(set(opaque))), method=Image.Quantize.MEDIANCUT)
+        rgb = rgb.quantize(palette=pal, dither=Image.Dither.NONE).convert("RGB")
+    out = rgb.convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
 def front_door():
     im = A.img(64, 32)
     A.rect(im, 0, 0, 64, 32, WALNUT[2])
@@ -239,9 +270,18 @@ def main():
     used = set()
 
     def sized(src, dst_name, scale):
+        """편집기 크기 배율대로 그림을 만든다. 픽셀째 늘이지 않고 최종 크기로 다시 그린다 (draw_at):
+        큰 AI 그림은 고해상도 사본(build/furniture_user/hires)에서, 없으면 원래 그림에서 (줄일 때만 깨끗하다)"""
         im = Image.open(src).convert("RGBA")
         if scale != 1:
-            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.NEAREST)
+            size = (max(1, round(im.width * scale)), max(1, round(im.height * scale)))
+            hi = HIRES / Path(src).name
+            if hi.exists() and Path(src).parent.name == "props_user":
+                im = draw_at(Image.open(hi).convert("RGBA"), size)
+            elif scale < 1:
+                im = draw_at(im, size)
+            else:   # 작은 원본을 키울 때는 어쩔 수 없이 픽셀째 (편집기에서 100% 이하를 권한다)
+                im = im.resize(size, Image.NEAREST)
         im.save(OUT / "props" / dst_name)
         used.add(dst_name)
         return im.size
@@ -271,7 +311,7 @@ def main():
             "collision": [[x + c[0], y + c[1], c[2], c[3]] for c in boxes] if kind == "furniture" else [],
             "walk_under": p["walk_under"], "room": room,
         })
-    for f in list((OUT / "props").glob("*__*.png")) + list((OUT / "props").glob("*@*.png")):
+    for f in set((OUT / "props").glob("*__*.png")) | set((OUT / "props").glob("*@*.png")):   # 둘 다 맞는 이름은 한 번만
         if f.name not in used:
             f.unlink()
             imp = f.with_name(f.name + ".import")

@@ -18,9 +18,11 @@ const GOLD := Color("f7d26a")
 var _m: Mission
 var _font: Font
 
-var _timer: Control
+var _timer: Label
+var _top_right: PanelContainer   # 오른쪽 위: 해씨 아이콘 + 모은 값/목표, 초시계 + 남은 시간, 아래 줄에 동료 얼굴
+var _crew_row: HBoxContainer      # 동료 한 마리에 얼굴 하나: 지금 부릴 수 있으면 밝게, 운반·대기·잡힘이면 흐리게 (숫자 없음)
+var _crew_faces: Array[TextureRect] = []
 ## 타이머 글자 칸 (분 : 초초 : 1/100 두 자리). 글자마다 폭을 고정해 숫자가 바뀌어도 좌우로 튀지 않는다
-var _timer_cells: Array[Label] = []
 var _stage: Label
 var _value: Label
 var _crew: Label
@@ -32,6 +34,9 @@ var _teams: VBoxContainer
 var _prompt: Label
 var _prompt_panel: PanelContainer
 var _buttons := {}
+## 아래 행동 버튼 (아이콘 버튼): 이름 → {box(버튼+이름 묶음), name(이름 글), count(개수 글)}
+var _bar := {}
+const BAR_ICONS := {"assign": "assign", "act": "action", "call": "call", "escape": "escape", "treat": "treat", "energy": "energy"}
 
 var _assign: PanelContainer
 var _assign_loot: Loot
@@ -49,7 +54,7 @@ var _note_t := 0.0
 
 ## 왼쪽 목표 패널: 필수(이름+누끼) / 추가(누끼만) — 반출하면 컬러로 채움
 var _obj_panel: PanelContainer
-var _req_box: VBoxContainer
+var _req_box: HBoxContainer
 var _bonus_flow: HFlowContainer
 var _req_plan: Array[ItemData] = []
 var _bonus_plan: Array[ItemData] = []
@@ -155,64 +160,105 @@ func _button(text: String, cb: Callable, w := 84.0, h := 40.0) -> Button:
 	return b
 
 
+## 위쪽은 작게 (사용자 시안 2026-12-17): 왼쪽 위 목표 칸(_build_objectives), 오른쪽 위 [해씨] 모은 값 / 목표 · [초시계] 남은 시간.
+## 판 이름과 동료 수 줄은 화면에 두지 않는다 (판 이름은 시작 안내에 나온다)
 func _build_top() -> void:
-	var p := _panel()
-	p.position = Vector2(4, 4)
-	p.size = Vector2(W - 8, 28)
-	add_child(p)
-	var box := Control.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(box)
-	_stage = _label("", 10, DIM)
-	_stage.position = Vector2(4, 2)
-	box.add_child(_stage)
-	_value = _label("", 11)
-	_value.position = Vector2(200, 2)
-	box.add_child(_value)
+	_stage = _label("", 10, DIM)     # 다른 곳에서 쓰는 글자라 만들어 두되 화면에는 안 붙인다
 	_crew = _label("", 10, DIM)
-	_crew.position = Vector2(W - 280, 4)
-	_crew.size = Vector2(160, 14)
-	_crew.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(_crew)
-	_timer = Control.new()
-	_timer.position = Vector2(W - 96, 0)
-	_timer.size = Vector2(76, 22)
-	_timer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_timer)
-	# 칸 폭: 숫자 10px, 쌍점 5px. 1/100초 두 자리는 작게(12px)·흐리게, 아래쪽을 맞춘다
-	var x := 76.0
-	var cells: Array = [[9.0, 12, 1], [9.0, 12, 1], [5.0, 16, 0], [10.0, 16, 0], [10.0, 16, 0], [5.0, 16, 0], [10.0, 16, 0]]
-	for spec: Array in cells:
-		x -= float(spec[0])
-	for i in cells.size():
-		var spec: Array = cells[cells.size() - 1 - i]
-		var l := _label("", int(spec[1]), TXT)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		l.size = Vector2(float(spec[0]), 20)
-		l.position = Vector2(x, 0)
-		if int(spec[2]) == 1:
-			l.modulate = Color(1, 1, 1, 0.7)
-		_timer.add_child(l)
-		_timer_cells.append(l)
-		x += float(spec[0])
+	_top_right = _panel(BG_SOFT)
+	add_child(_top_right)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 2)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_top_right.add_child(col)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 5)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(row)
+	_crew_row = HBoxContainer.new()
+	_crew_row.add_theme_constant_override("separation", 1)
+	_crew_row.alignment = BoxContainer.ALIGNMENT_END
+	_crew_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	col.add_child(_crew_row)
+	var seed := AtlasTexture.new()   # 해씨 그림(두 알) 중 앞의 한 알만
+	seed.atlas = load("res://assets/common/items/sunflower_seed.png")
+	seed.region = Rect2(0, 0, 11, 17)
+	row.add_child(_hud_icon(seed))
+	_value = _label("", 13)
+	_value.custom_minimum_size = Vector2(62, 0)
+	_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_value)
+	row.add_child(_hud_icon(load("res://assets/common/ui/hud/stopwatch.png")))
+	_timer = _label("", 14)
+	_timer.custom_minimum_size = Vector2(40, 0)
+	_timer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(_timer)
+	_place_top_right()
+
+
+## 동료 얼굴 줄: 대장 포함 모든 햄스터, 각자의 털색 그림 (정면 대기 프레임을 16px 로)
+func _refresh_crew_faces() -> void:
+	var hs: Array = _m.squad.hamsters
+	if _crew_faces.size() != hs.size():
+		for c in _crew_row.get_children():
+			_crew_row.remove_child(c)
+			c.queue_free()
+		_crew_faces.clear()
+		for h in hs:
+			var at := AtlasTexture.new()
+			at.atlas = HamsterLook.sheet_for((h as Hamster).look_id)
+			at.region = Rect2(4 * 32, 0, 32, 32)
+			var tr := TextureRect.new()
+			tr.texture = at
+			tr.custom_minimum_size = Vector2(16, 16)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_crew_row.add_child(tr)
+			_crew_faces.append(tr)
+	for i in hs.size():
+		var h: Hamster = hs[i]
+		var free := h.state == Hamster.State.FREE
+		var caught := h.state == Hamster.State.CAPTURED
+		_crew_faces[i].modulate = Color.WHITE if free else (Color(0.6, 0.35, 0.35, 0.5) if caught else Color(1, 1, 1, 0.35))
+
+
+func _place_top_right() -> void:
+	_top_right.reset_size()
+	_top_right.position = Vector2(W - _top_right.size.x - 4, 4)
+
+
+func _hud_icon(tex: Texture2D) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
 
 
 func _build_objectives() -> void:
 	_obj_panel = _panel(BG_SOFT)
-	_obj_panel.position = Vector2(4, 36)
+	_obj_panel.position = Vector2(4, 4)
 	_obj_panel.custom_minimum_size = Vector2(118, 0)
 	add_child(_obj_panel)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 4)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_obj_panel.add_child(root)
-	_must_label = _label(I18n.t("hud.must"), 10, GOLD)
-	root.add_child(_must_label)
-	_req_box = VBoxContainer.new()
-	_req_box.add_theme_constant_override("separation", 2)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 4)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(head)
+	head.add_child(_hud_icon(load("res://assets/common/ui/hud/star.png")))
+	_must_label = _label(I18n.t("hud.target"), 11, TXT)
+	head.add_child(_must_label)
+	_req_box = HBoxContainer.new()
+	_req_box.add_theme_constant_override("separation", 3)
 	_req_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_req_box)
+	head.add_child(_req_box)
 	_bonus_label = _label(I18n.t("hud.bonus"), 10, DIM)
 	root.add_child(_bonus_label)
 	_bonus_flow = HFlowContainer.new()
@@ -290,19 +336,103 @@ func _show_note(title: String, text: String) -> void:
 	_note_t = NOTE_TIME
 
 
+## 아래 행동 버튼 줄: 정사각 버튼에 픽셀 아이콘, 왼쪽 위에 키 배지, 오른쪽 아래에 개수, 아래에 이름 (사용자 시안 2026-12-17).
+## 쓸 수 없을 때는 흐리게. 터치 화면에서는 키 배지를 숨긴다
 func _build_buttons() -> void:
+	var back := _panel(Color(0.17, 0.12, 0.11, 0.9))
+	add_child(back)
 	var row := HBoxContainer.new()
-	row.position = Vector2(W - 556, H - 44)
-	row.add_theme_constant_override("separation", 4)
-	add_child(row)
-	_buttons["act"] = _button(I18n.t("hud.btn.action"), func() -> void: _m.action(), 88, 36)
-	_buttons["assign"] = _button(I18n.t("hud.btn.assign"), func() -> void: open_assign(_m.nearby_loot()), 88, 36)
-	_buttons["call"] = _button(I18n.t("hud.btn.call"), func() -> void: _m.recall(), 88, 36)
-	_buttons["escape"] = _button(I18n.t("hud.btn.escape"), func() -> void: _m.try_escape(), 88, 36)
-	_buttons["treat"] = _button(I18n.t("hud.btn.treat0"), func() -> void: _m.use_treat(), 88, 36)
-	_buttons["energy"] = _button(I18n.t("hud.btn.energy0"), func() -> void: _m.use_energy_bar(), 88, 36)
-	for k: String in ["act", "assign", "call", "escape", "treat", "energy"]:
-		row.add_child(_buttons[k])
+	row.add_theme_constant_override("separation", 6)
+	back.add_child(row)
+	var acts := {
+		"assign": func() -> void: open_assign(_m.nearby_loot()),
+		"act": func() -> void: _m.action(),
+		"call": func() -> void: _m.recall(),
+		"escape": func() -> void: _m.try_escape(),
+		"treat": func() -> void: _m.use_treat(),
+		"energy": func() -> void: _m.use_energy_bar(),
+	}
+	for k: String in ["assign", "act", "call", "escape", "treat", "energy"]:
+		row.add_child(_icon_button(k, acts[k]))
+	back.reset_size()
+	back.position = Vector2(roundf((W - back.size.x) * 0.5), H - back.size.y - 4)   # 화면 아래 가운데
+
+
+func _icon_button(k: String, cb: Callable) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(30, 30)
+	b.focus_mode = Control.FOCUS_NONE
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("4a3029")
+	normal.set_corner_radius_all(3)
+	normal.border_color = Color("8a6a58")
+	normal.set_border_width_all(1)
+	var hover := normal.duplicate()
+	hover.bg_color = Color("6b4232")
+	for st: String in ["normal", "disabled", "focus"]:
+		b.add_theme_stylebox_override(st, normal)
+	b.add_theme_stylebox_override("hover", hover)
+	b.add_theme_stylebox_override("pressed", hover)
+	b.pressed.connect(cb)
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/common/ui/hud/%s.png" % BAR_ICONS[k])
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(icon)
+	var key := _key_of("act" if k == "act" else k)
+	# 키 배지는 휴대폰에서만 숨긴다 (터치 노트북은 키보드도 있다)
+	var phone := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if key != "" and not phone:
+		var badge := PanelContainer.new()
+		var bs := StyleBoxFlat.new()
+		bs.bg_color = Color("6b4a3c")
+		bs.set_corner_radius_all(2)
+		bs.border_color = Color("2b1a18")
+		bs.set_border_width_all(1)
+		bs.set_content_margin_all(0)
+		bs.content_margin_left = 2
+		bs.content_margin_right = 2
+		badge.add_theme_stylebox_override("panel", bs)
+		badge.position = Vector2(-3, -4)
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var kl := _label(key, 8)
+		badge.add_child(kl)
+		b.add_child(badge)
+	var count := _label("", 8)
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.position = Vector2(14, 18)
+	count.size = Vector2(15, 10)
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(count)
+	var name_l := _label(_bar_name(k), 8)
+	name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_l.custom_minimum_size = Vector2(30, 0)
+	box.add_child(b)
+	box.add_child(name_l)
+	_buttons[k] = b
+	_bar[k] = {"box": box, "name": name_l, "count": count}
+	return box
+
+
+## 그 행동의 첫 키 이름 (입력 설정에서): "E", "Q" …
+func _key_of(action: String) -> String:
+	if not InputMap.has_action(action):
+		return ""
+	for ev in InputMap.action_get_events(action):
+		if ev is InputEventKey:
+			var code: int = ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
+			return OS.get_keycode_string(code)
+	return ""
+
+
+func _bar_name(k: String) -> String:
+	if k == "act" and _m and _m.direct_team():
+		return I18n.t("hud.bar.drop")
+	return I18n.t("hud.bar.%s" % k)
 
 
 func _build_assign() -> void:
@@ -458,15 +588,11 @@ func _update_timer() -> void:
 	if _m == null:
 		return
 	var t := maxf(_m.time_left, 0.0)
-	var cs := int(t * 100.0)
-	var text := "%d:%02d:%02d" % [mini(cs / 6000, 9), cs / 100 % 60, cs % 100]
-	var col := BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT)
-	for i in _timer_cells.size():
-		var l := _timer_cells[i]
-		var ch := text[i] if i < text.length() else ""
-		if l.text != ch:
-			l.text = ch
-		l.add_theme_color_override("font_color", col)
+	var sec := ceili(t)
+	var text := "%02d:%02d" % [mini(sec / 60, 99), sec % 60]
+	if _timer.text != text:
+		_timer.text = text
+	_timer.add_theme_color_override("font_color", BAD if t <= 30.0 else (WARN if t <= 60.0 else TXT))
 
 
 func _refresh() -> void:
@@ -481,9 +607,11 @@ func _refresh() -> void:
 		_obj_panel.visible = false
 	else:
 		var v := _m.total_value()
-		_value.text = I18n.t("hud.value_goal", [_comma(v), _comma(_m.stage.bonus_value)])
+		_value.text = I18n.t("hud.value_short", [_comma(v), _comma(_m.stage.bonus_value)])
 		_value.add_theme_color_override("font_color", GOOD if v >= _m.stage.bonus_value else TXT)
 		_refresh_objective_icons()
+	_refresh_crew_faces()
+	_place_top_right()
 	var sq := _m.squad
 	var carrying := 0
 	for t2 in _m.teams:
@@ -536,9 +664,11 @@ func _rebuild_objective_icons() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 1)
 		var slot: Dictionary = _icon_wrap(_silhouette(it.icon) if it.icon else null, I18n.t("hud.item_seed", [it.localized_name(), it.value]))
 		row.add_child(slot["wrap"])
-		var name := _label(it.localized_name(), 11, TXT)
+		var name := _label("1", 11, TXT)   # 이 칸의 개수 (필수 물건은 칸마다 하나)
+		name.size_flags_vertical = Control.SIZE_SHRINK_END
 		row.add_child(name)
 		_req_box.add_child(row)
 		_req_icons.append(slot["icon"])
@@ -561,10 +691,13 @@ func _refresh_objective_icons() -> void:
 		if idx >= 0:
 			tr.texture = want.icon
 			tr.modulate = Color.WHITE
+			tr.tooltip_text = I18n.t("hud.item_seed", [want.localized_name(), want.value])
 			lb.add_theme_color_override("font_color", GOOD)
 		else:
+			# 아직 못 찾은 목표는 실루엣만 (이름 풍선도 숨긴다: 모양을 보고 추리)
 			tr.texture = _silhouette(want.icon) if want.icon else null
 			tr.modulate = Color(1, 1, 1, 0.9)
+			tr.tooltip_text = "?"
 			lb.add_theme_color_override("font_color", TXT)
 	for i in _bonus_plan.size():
 		var want2: ItemData = _bonus_plan[i]
@@ -573,7 +706,9 @@ func _refresh_objective_icons() -> void:
 		if idx2 >= 0:
 			tr2.texture = want2.icon
 			tr2.modulate = Color.WHITE
+			tr2.tooltip_text = I18n.t("hud.item_seed", [want2.localized_name(), want2.value])
 		else:
+			tr2.tooltip_text = "?"
 			tr2.texture = _silhouette(want2.icon) if want2.icon else null
 			tr2.modulate = Color(1, 1, 1, 0.9)
 
@@ -649,15 +784,17 @@ func _refresh_buttons() -> void:
 	var free := _m.squad.leader and _m.squad.leader.state == Hamster.State.FREE
 	var can_act := _m.direct_team() != null or _m.nearby_loot() != null or _m.nearby_spot() != null or _m.nearby_note() != null
 	_buttons["act"].disabled = not running or not can_act
-	_buttons["act"].text = I18n.t("hud.btn.drop") if _m.direct_team() else I18n.t("hud.btn.action")
 	_buttons["assign"].disabled = not running or not free or _m.nearby_loot() == null
 	_buttons["call"].disabled = not running or (_m.squad.in_state(Hamster.State.WAITING_EXIT).is_empty() and _m.squad.in_state(Hamster.State.HIDING).is_empty())
 	_buttons["escape"].disabled = not running or not _m.leader_in_exit() or _m.direct_team() != null
-	_buttons["treat"].text = I18n.t("hud.btn.treat", [_m.treats])
 	_buttons["treat"].disabled = not running or _m.treats <= 0 or _m.cat == null
-	# 효과 중엔 남은 시간, 아니면 개수
-	_buttons["energy"].text = I18n.t("hud.btn.energy_cd", [ceili(_m.energy_t)]) if _m.energy_t > 0.0 else I18n.t("hud.btn.energy", [_m.energy_bars])
 	_buttons["energy"].disabled = not running or _m.energy_bars <= 0
+	_bar["act"]["name"].text = _bar_name("act")
+	_bar["treat"]["count"].text = str(_m.treats)
+	# 에너지바: 효과 중엔 남은 초, 아니면 개수
+	_bar["energy"]["count"].text = "%ds" % ceili(_m.energy_t) if _m.energy_t > 0.0 else str(_m.energy_bars)
+	for k: String in _bar:
+		_bar[k]["box"].modulate.a = 0.5 if _buttons[k].disabled else 1.0
 
 
 func _rebuild_teams() -> void:
@@ -858,7 +995,7 @@ func _on_lang() -> void:
 		return
 	_stage.text = "%s | %s" % [_m.stage.localized_place(), _m.stage.localized_name()]
 	if _must_label:
-		_must_label.text = I18n.t("hud.must")
+		_must_label.text = I18n.t("hud.target")
 	if _bonus_label:
 		_bonus_label.text = I18n.t("hud.bonus")
 	_rebuild_objective_icons()

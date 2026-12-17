@@ -113,6 +113,11 @@ func _sock_pos() -> Vector2:
 	var l := _sock()
 	if l == null and _m.direct_team():
 		return _m.direct_team().loot.global_position
+	if l == null:
+		# 필수 물건은 가구 안에 숨어 있다: 아직 안 열었으면 그 가구 앞을 가리킨다
+		var sp := _m.spot_with(_target_id())
+		if sp and not sp.opened:
+			return sp.front
 	return l.global_position if l else Vector2.INF
 
 

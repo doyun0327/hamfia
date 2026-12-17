@@ -2,7 +2,7 @@
 
 실행: python tools/map_editor/server.py   → 브라우저에서 http://127.0.0.1:8790
 - 왼쪽 목록에서 가구 그림을 골라 놓고, 끌어서 옮기고, [맵에 반영] 을 누르면
-  tools/house1980/layout.json 저장 → build_map.py(맵·그림자) → build_stages.py(챕터 1 작전 7개의 뒤질 곳·물건 자리) →
+  tools/house1980/layout.json 저장 → build_map.py(맵·그림자) → build_stages.py(챕터 1 작전 5개의 뒤질 곳·물건 자리) →
   Godot 가져오기(--import) → docs/maps/house_1980_preview.png 까지 다시 만든다.
 - [경로 검사] 는 Godot 로 판을 열어 물건·뒤질 곳이 출구까지 갈 수 있는지 본다 (tools/map_editor/PathProbe.tscn).
 개발용 도구라 게임 다국어(I18n) 대상이 아니다.

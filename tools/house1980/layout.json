@@ -17,7 +17,8 @@
   "id": "d_woodcabinet1",
   "sprite": "mine/wood_cabinet",
   "x": 430,
-  "y": 90
+  "y": 90,
+  "scale": 1.58
  },
  {
   "id": "d_armchairrose1",
@@ -57,21 +58,21 @@
   "sprite": "mine/folded_quilt",
   "x": 38,
   "y": 450,
-  "scale": 1.65
+  "scale": 1.7
  },
  {
   "id": "w_shower1",
   "sprite": "mine/shower",
   "x": 577,
   "y": 55,
-  "scale": 1.67
+  "scale": 1.59
  },
  {
   "id": "w_toiletpaper2",
   "sprite": "mine/toilet_paper",
   "x": 729,
   "y": 93,
-  "scale": 1.04
+  "scale": 1.09
  },
  {
   "id": "d_washbasin1",
@@ -129,44 +130,50 @@
   "id": "d_jagaechest2",
   "sprite": "mine/jagae_chest",
   "x": 199,
-  "y": 58
+  "y": 58,
+  "scale": 1.08
  },
  {
   "id": "d_toilet21",
   "sprite": "mine/toilet2",
   "x": 743,
   "y": 96,
-  "scale": 0.79
+  "scale": 0.6
  },
  {
   "id": "d_cushionred1",
   "sprite": "mine/cushion_red",
   "x": 170,
-  "y": 364
+  "y": 364,
+  "scale": 0.97
  },
  {
   "id": "d_cushionyellow1",
   "sprite": "mine/cushion_yellow",
   "x": 184,
-  "y": 263
+  "y": 263,
+  "scale": 0.97
  },
  {
   "id": "d_cushionpink1",
   "sprite": "mine/cushion_pink",
   "x": 119,
-  "y": 262
+  "y": 262,
+  "scale": 0.97
  },
  {
   "id": "d_lacquertable1",
   "sprite": "mine/lacquer_table",
   "x": 112,
-  "y": 298
+  "y": 298,
+  "scale": 1.46
  },
  {
   "id": "d_cushionyellow2",
   "sprite": "mine/cushion_yellow",
   "x": 106,
-  "y": 366
+  "y": 366,
+  "scale": 0.97
  },
  {
   "id": "d_tangerinebasket1",
@@ -179,33 +186,41 @@
   "sprite": "mine/fridge_flower",
   "x": 751,
   "y": 483,
-  "scale": 0.8
+  "scale": 0.88
  },
  {
   "id": "k_sink",
   "sprite": "mine/sink_counter",
   "x": 576,
   "y": 330,
-  "scale": 0.7
+  "scale": 0.87
  },
  {
   "id": "k_ricecooker",
   "sprite": "mine/rice_cooker",
   "x": 580,
   "y": 309,
-  "scale": 0.4
+  "scale": 0.44
  },
  {
   "id": "k_range",
   "sprite": "mine/gas_range",
-  "x": 664,
-  "y": 296,
-  "scale": 0.8
+  "x": 665,
+  "y": 292,
+  "scale": 0.98
  },
  {
   "id": "d_diningset1",
   "sprite": "mine/dining_set",
   "x": 614,
-  "y": 407
+  "y": 407,
+  "scale": 1.09
+ },
+ {
+  "id": "d_bathcabinet1",
+  "sprite": "mine/bath_cabinet",
+  "x": 631,
+  "y": 43,
+  "scale": 1.03
  }
 ]

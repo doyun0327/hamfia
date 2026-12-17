@@ -41,15 +41,13 @@ const CONSUMABLES := {
 	"bubble_wrap": {"cost": 150, "max": 3},
 }
 const STAGES := [
-	# 챕터 1: 1980년대 오래된 가정집 (7판, 주방 → 거실 → 안방 → 집 전체, 대장 혼자 → 빨간 돼지 저금통 5마리)
+	# 챕터 1: 1980년대 오래된 가정집 (5판, 주방 → 주방+거실 → 안방 → 집 전체, 대장 혼자 → 빨간 돼지 저금통 5마리)
 	# 예전 원룸 10판(room_s01~10)은 캠페인에서 빠지고 테스트용으로만 남는다
 	"res://data/stages/h80_s01.tres",
 	"res://data/stages/h80_s02.tres",
 	"res://data/stages/h80_s03.tres",
 	"res://data/stages/h80_s04.tres",
 	"res://data/stages/h80_s05.tres",
-	"res://data/stages/h80_s06.tres",
-	"res://data/stages/h80_s07.tres",
 	# 챕터 2: 인간의 집 (빨간 돼지 저금통을 얻으면 열림, 3마리 → 8마리, 황금 저금통 D56)
 	"res://data/stages/house_s01.tres",
 	"res://data/stages/house_s04.tres",
