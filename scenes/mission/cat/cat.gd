@@ -44,6 +44,10 @@ var suspect_time := SUSPECT_TIME
 ## false 면 쫓아오지 않는다 (챕터 1 앞 작전): 햄스터를 봐도 멈추지 않고 순찰을 계속하며,
 ## 햄스터가 바로 앞(POUNCE)까지 와야 잡는다
 var can_chase := true
+## 시야 거리 배율 (정전된 밤 < 1)
+var vision_mult := 1.0
+## 무엇에 정신이 팔렸는지: "treat" 간식(먹는다) / "sound" 소리(괘종시계를 쳐다본다)
+var distract_kind := "treat"
 ## 고양이 간식: 간식 자리로 가서 먹는 동안 햄스터를 신경 쓰지 않는다
 var _treat_pos := Vector2.ZERO
 var _treat_path: Array[Vector2] = []
@@ -241,13 +245,14 @@ func setup(points: Array[Vector2], safe: Rect2, start := 0) -> void:
 
 
 ## 고양이 간식을 떨어뜨렸을 때: 그쪽으로 가서 secs 초 동안 먹는다 (추격 중이어도 멈춤)
-func distract(pos: Vector2, secs: float, path: Array[Vector2] = []) -> void:
+func distract(pos: Vector2, secs: float, path: Array[Vector2] = [], kind := "treat") -> void:
 	mode = Mode.DISTRACTED
+	distract_kind = kind
 	_treat_pos = pos
 	_treat_path = path.duplicate()
 	_treat_walk_t = 12.0
 	_eat_t = secs
-	_set_alert("treat")
+	_set_alert(kind)
 
 
 ## 뽁뽁이 갑옷에 막혔다: 덮친 자리에서 뒤로 튕겨 나고 secs 초 동안 멈춘다
@@ -390,7 +395,7 @@ func _can_see(pos: Vector2) -> bool:
 	var dist := to.length()
 	if dist < PROXIMITY:
 		return true
-	if dist > VISION or dist < 0.01:
+	if dist > VISION * vision_mult or dist < 0.01:
 		return false
 	return facing.dot(to / dist) >= VISION_DOT
 
@@ -449,7 +454,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(-4, -74), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("f2c14e"))
 	elif mode == Mode.CHASE:
 		draw_string(font, Vector2(-3, -74), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("ff6a5a"))
-	if mode == Mode.DISTRACTED:
+	if mode == Mode.DISTRACTED and distract_kind == "treat":
 		# 간식 + 먹는 중 하트
 		var tp := _treat_pos - global_position
 		draw_circle(tp, 3.0, Color("cc7a58"))

@@ -14,6 +14,8 @@ extends Node
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
 ##  Q7 필수 물건이 여러 개: 하나만 반출하면 실패, 이유에 빠진 물건 이름. 필수 없이 F 는 한 번 경고 후 두 번째에 탈출
+##  Q8 판마다 다른 집: 1980 집 4판(대청소 날) 가구가 옮겨지고 모든 숨긴 곳·물건에 길이 있음, 괘종시계가 울리면 고양이가 보러 감.
+##     5판(정전된 밤) 어둠·손전등·고양이 시야 0.7
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
 const MISSION := preload("res://scenes/mission/Mission.tscn")
@@ -38,6 +40,7 @@ func _ready() -> void:
 	await _q5_watch()
 	await _q6_bundle()
 	await _q7_missing_goal()
+	await _q8_stage_twists()
 	print("")
 	if _fails.is_empty():
 		print("PHASE6 TEST: PASS")
@@ -451,4 +454,38 @@ func _q7_missing_goal() -> void:
 	m.try_escape()
 	_expect(m.result != null and not m.result.success, "Q7: second F escapes (and fails)")
 	print("[Q7] reason: %s | double-F escape: %s" % [r.reason_text(), m.result != null])
+	await _close(m)
+
+
+func _q8_stage_twists() -> void:
+	var s4 := _stage("h80_s04")
+	var m := await _open(s4, 9, true)
+	var moved: Vector2 = s4.prop_moves["d_cushionred1"]
+	var prop: Node2D = m.map.props.get("d_cushionred1")
+	_expect(prop != null and absf(m.map._object("d_cushionred1")["x"] - moved.x) < 0.5, "Q8: cushion should be moved for cleaning day")
+	var nav := m.map.nav
+	var exit := m.exit_target()
+	var bad: PackedStringArray = []
+	for sp in m.spots:
+		if sp.has_meta("locked"):
+			continue
+		if nav.find_path("S", m.map.spawn_point, sp.front).is_empty():
+			bad.append("reach " + sp.id)
+		if sp.content != "" and nav.find_path(m.item(sp.content).size_key(), sp.front, exit).is_empty():
+			bad.append("carry %s from %s" % [sp.content, sp.id])
+	_expect(bad.is_empty(), "Q8: s04 paths %s" % [bad])
+	m.chime()
+	_expect(m.cat.get("mode") == 5 and m.cat.get("distract_kind") == "sound", "Q8: clock chime should send the cat to look (mode %s)" % m.cat.get("mode"))
+	_expect(m.has_node("ClockChime"), "Q8: chime timer exists")
+	await _close(m)
+	var s5 := _stage("h80_s05")
+	m = await _open(s5, 9, true)
+	_expect(s5.night and m.has_node("Night") and m.world.has_node("Lantern"), "Q8: night darkness and lantern")
+	_expect(is_equal_approx(float(m.cat.get("vision_mult")), 0.7), "Q8: shorter cat vision at night")
+	var bad5: PackedStringArray = []
+	for sp in m.spots:
+		if sp.content != "" and m.map.nav.find_path(m.item(sp.content).size_key(), sp.front, m.exit_target()).is_empty():
+			bad5.append(sp.id)
+	_expect(bad5.is_empty(), "Q8: s05 carry paths %s" % [bad5])
+	print("[Q8] s04 moved cushion + chime ok=%s, s05 night ok=%s" % [bad.is_empty(), m.has_node("Night")])
 	await _close(m)
