@@ -19,6 +19,7 @@ OTHER = [("mine", ROOT / "assets" / "chapter1_1980s" / "map" / "props_user"),
          ("chapter3_mart", ROOT / "assets" / "chapter3_mart" / "map" / "props")]
 # 사용자 그림의 종류 (적지 않은 것은 가구). 벽: 벽면에 거는 것 / 깔개: 위로 걸어 다님 / 소품: 충돌 없음, 가구 위에 올리면 그 앞에 그림
 MINE_KIND = {
+    "escape_hole": "wall",        # 탈출구멍: 벽에 그리는 장식 (부딪히지 않음)
     "calendar": "wall", "calendar_small": "wall", "frame": "wall", "shower": "wall", "toilet_paper": "wall",
     "silk_quilt": "rug",
     # 방석은 뒤질 곳(뒤집힘)이 될 수 있어 소품으로 둔다 (깔개는 게임에서 그림이 바뀌지 않는다). 충돌 없음 → 위로 지나간다

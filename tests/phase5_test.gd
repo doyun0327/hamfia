@@ -44,6 +44,10 @@ func _ready() -> void:
 	_p15_mart_map()
 	await _p16_random_items()
 	await _p17_quit_mid_mission()
+	await _p18_stopwatch_and_cat_start()
+	await _p19_rescue_rope()
+	await _p20_clean_escape()
+	await _p21_recruit_guide()
 	print("")
 	if _fails.is_empty():
 		print("PHASE5 TEST: PASS")
@@ -515,4 +519,109 @@ func _p17_quit_mid_mission() -> void:
 	_expect(not bool(Profile.record(st.id)["first_cleared"]), "P17: quitting does not clear the stage")
 	print("[P17] quit mid-mission: seeds %d, cleared %s" % [Profile.seeds, Profile.record(st.id)["first_cleared"]])
 	m.queue_free()
+	await get_tree().process_frame
+
+
+func _p18_stopwatch_and_cat_start() -> void:
+	Profile.reset()
+	Profile.seeds = 300
+	_expect(Profile.buy_consumable("stopwatch") and Profile.buy_consumable("stopwatch"), "P18: buy 2 stopwatches")
+	var st: StageData = load("res://data/stages/h80_s04.tres")
+	var m := await _campaign(st, true)
+	_expect(is_equal_approx(m.time_left, st.time_limit + Profile.STOPWATCH_SECS), "P18: stopwatch adds 30 s (%s)" % m.time_left)
+	_expect(Profile.item_count("stopwatch") == 1, "P18: one stopwatch used")
+	m.queue_free()
+	await get_tree().process_frame
+	# 고양이 출발 자리: 무작위마다 다르고, 늘 햄스터 출발점에서 떨어져 있다
+	var starts := {}
+	for sd in [1, 2, 3, 4, 5, 6]:
+		var c: Mission = load("res://scenes/mission/Mission.tscn").instantiate()
+		c.setup_campaign(st)
+		c.loot_seed = sd
+		add_child(c)
+		await get_tree().process_frame
+		var pos: Vector2 = c.cat.global_position
+		starts[Vector2i(pos)] = true
+		_expect(pos.distance_to(c.map.spawn_point) >= Mission.CAT_START_MIN - 1.0, "P18: cat starts away from the squad (%s)" % pos)
+		c.queue_free()
+		await get_tree().process_frame
+	_expect(starts.size() >= 3, "P18: cat start should vary between runs (%d places)" % starts.size())
+	print("[P18] stopwatch ok, cat starts in %d places" % starts.size())
+
+
+## P19 구출 밧줄: 잡힌 동료(가장 최근)를 바구니에서 꺼내 대장 곁으로. 아무도 안 잡혔으면 안 쓰인다
+func _p19_rescue_rope() -> void:
+	Profile.reset()
+	Profile.seeds = 2000
+	Profile.recruit("golden")
+	Profile.recruit("white")
+	_expect(Profile.buy_consumable("rescue_rope") and Profile.buy_consumable("rescue_rope"), "P19: buy 2 rescue ropes")
+	var m := await _campaign(load("res://data/stages/h80_s04.tres"), true)
+	_expect(m.ropes == 2, "P19: mission starts with 2 ropes")
+	_expect(not m.use_rescue_rope() and m.ropes == 2, "P19: nobody caught → rope is not used")
+	var f: Array[Hamster] = m.squad.free_followers()
+	_expect(f.size() >= 2, "P19: need 2 followers (%d)" % f.size())
+	m.capture_hamster(f[0])
+	m.capture_hamster(f[1])
+	_expect((m.cat.get("carried") as Array).size() == 2, "P19: two in the basket")
+	_expect(m.use_rescue_rope(), "P19: use the rope")
+	_expect(f[1].state == Hamster.State.FREE and f[1].visible, "P19: the last caught buddy is back")
+	_expect(f[0].state == Hamster.State.CAPTURED, "P19: the first one stays caught")
+	_expect((m.cat.get("carried") as Array).size() == 1, "P19: one left in the basket")
+	_expect(f[1].global_position.distance_to(m.squad.leader.global_position) < 20.0, "P19: rescued next to the leader")
+	_expect(m.ropes == 1 and Profile.item_count("rescue_rope") == 1, "P19: one rope used")
+	_expect(not m.use_rescue_rope() and f[0].state == Hamster.State.CAPTURED and m.ropes == 1, "P19: only once per heist")
+	print("[P19] rescue rope: %s back, basket %d" % [f[1].look_id, (m.cat.get("carried") as Array).size()])
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## P20 별 3 (모두 탈출): 대장을 따라온 동료는 출구 구역 밖에 줄 서 있어도 함께 탈출. 물건 나르다 멀리 있는 동료는 두고 간 것
+func _p20_clean_escape() -> void:
+	Profile.reset()
+	Profile.seeds = 2000
+	Profile.recruit("golden")
+	Profile.recruit("white")
+	var m := await _campaign(load("res://data/stages/h80_s02.tres"))
+	var ex: Rect2 = m.map.exit_rect
+	var f: Array[Hamster] = m.squad.free_followers()
+	m.squad.leader.global_position = ex.get_center() + Vector2(0, ex.size.y * 0.3)
+	f[0].global_position = Vector2(ex.get_center().x, ex.position.y - 4)    # 줄 끝: 구역 바로 위
+	f[1].global_position = ex.get_center()
+	var r := MissionResult.build(m.stage, [] as Array[ItemData], true, m.squad.hamsters, ex, 10.0)
+	_expect(r.safe_escape, "P20: a follower just outside the zone escapes with the leader")
+	var timeout := MissionResult.build(m.stage, [] as Array[ItemData], false, m.squad.hamsters, ex, 0.0)
+	_expect(not timeout.safe_escape, "P20: on time-out only hamsters inside the zone are safe")
+	m.squad.set_state(f[0], Hamster.State.DIRECT_CARRY)
+	f[0].global_position = ex.get_center() + Vector2(0, -60)
+	var left := MissionResult.build(m.stage, [] as Array[ItemData], true, m.squad.hamsters, ex, 10.0)
+	_expect(not left.safe_escape, "P20: a buddy still carrying loot is left behind")
+	print("[P20] clean escape: follow=%s timeout=%s carrying=%s" % [r.safe_escape, timeout.safe_escape, left.safe_escape])
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## P21 본부 영입 안내 화살표: 대장 혼자 + 첫 동료 살 돈 → Crew Hall → Recruit Crew → 영입 버튼, 영입하면 사라짐
+func _p21_recruit_guide() -> void:
+	Profile.reset()
+	Profile.seeds = 450
+	var hq: HQ = load("res://scenes/hq/HQ.tscn").instantiate()
+	add_child(hq)
+	await get_tree().process_frame
+	hq._set_tab("ops")
+	_expect(hq.guide_target() == hq._tabs["crew_hall"], "P21: arrow on the Crew Hall tab")
+	hq.sub_tab = "shop"
+	hq._set_tab("crew_hall")
+	_expect(hq.guide_target() == hq._recruit_cell, "P21: arrow on Recruit Crew while in Upgrade Gear")
+	hq._set_sub_tab("recruit")
+	var b := hq.guide_target()
+	_expect(b is Button and not (b as Button).disabled, "P21: arrow on a hire button")
+	(b as Button).pressed.emit()
+	await get_tree().process_frame
+	_expect(Profile.crew_size() == 2 and hq.guide_target() == null, "P21: arrow gone after the first hire")
+	Profile.reset()
+	Profile.seeds = 100
+	_expect(hq.guide_target() == null, "P21: no arrow without enough seeds")
+	print("[P21] recruit guide ok")
+	hq.queue_free()
 	await get_tree().process_frame

@@ -344,6 +344,27 @@ def main():
                 if ip[xx, yy][3] and 0 <= X < MW * TS and 0 <= Y < MH * TS:
                     sp[X, Y] = (40, 24, 18, 70)
     sh.save(OUT / "shadows.png")
+    # 탈출구: 편집기에 탈출구멍(escape_hole)을 놓으면 그 구멍 앞 바닥이 출구(안전구역)이고 햄스터도 거기서 시작한다.
+    # 없으면 원래 현관 매트 (사용자 요청 2026-12-18)
+    exit_rect, spawn = src.get("exit_rect", [112, 1064, 96, 84]), src.get("spawn", [160, 1040])
+    hole = next((o for o in objects if "escape_hole" in o["sprite"]), None)
+    if hole:
+        bottom = hole["y"] + hole["h"]
+        ex0 = max(TS, hole["x"] - 8)
+        ex1 = min((MW - 1) * TS, hole["x"] + hole["w"] + 8)
+        cx = (hole["x"] + hole["w"] // 2) // TS
+        below = min(MH - 1, (bottom + 16) // TS)
+        if coll[below][cx] == 0:
+            # 윗벽(또는 옆벽)의 구멍: 구멍 아래 바닥이 출구
+            ey0, ey1 = max(TS, bottom - 6), min((MH - 1) * TS, bottom + 40)
+            spawn = [(ex0 + ex1) // 2, min(ey1 - 8, bottom + 22)]
+        else:
+            # 아랫벽 쪽 구멍 (아래가 벽): 구멍 자리와 그 위 바닥이 출구, 구멍 바로 위에서 시작
+            ey1 = min((MH - 1) * TS, bottom)
+            ey0 = max(TS, ey1 - 48)
+            spawn = [(ex0 + ex1) // 2, ey0 + 12]
+        exit_rect = [ex0, ey0, ex1 - ex0, ey1 - ey0]
+        print("탈출구:", hole["id"], "출구", exit_rect, "시작", spawn)
     data = {
         "name": "house_1980", "label": "1980년대 오래된 가정집 (Chapter 1, 빈 집)",
         "asset_dir": "res://assets/chapter1_1980s/map/",
@@ -357,7 +378,7 @@ def main():
         "zones": ZONE_LABEL,
         "doors": src["doors"],
         "cap_tiles": {"h": ids[("cap", 1 | 4)], "v": ids[("cap", 2 | 8)]},
-        "exit_rect": src.get("exit_rect", [112, 1064, 96, 84]), "spawn": src.get("spawn", [160, 1040]),
+        "exit_rect": exit_rect, "spawn": spawn,
         "hide_spots": src.get("hide_spots", []), "patrol": src.get("patrol", []),
         "draw_order": ["floor", "walls", "wall_decor", "rugs", "shadows", "objects(sort_y)"],
         "objects": objects,

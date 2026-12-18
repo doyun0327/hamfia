@@ -27,8 +27,8 @@ max_participants = 10
 max_concurrent_teams = 3
 loot = [{
 "pool": "S1",
-"pos": Vector2(600, 552),
-"show": Vector2(600, 552)
+"pos": Vector2(440, 504),
+"show": Vector2(440, 504)
 }]
 spots = [{
 "prop": "d_tvstand1",
@@ -45,17 +45,8 @@ spots = [{
 "name": "wood_cabinet",
 "crew": 1,
 "time": 2.0,
-"front": Vector2(484, 226),
+"front": Vector2(491, 214),
 "open": "mine__wood_cabinet_open@158",
-"hint": ""
-}, {
-"prop": "k_fridge",
-"type": "fridge_flower",
-"name": "fridge_flower",
-"crew": 2,
-"time": 2.0,
-"front": Vector2(775, 542),
-"open": "mine__fridge_flower_open@88",
 "hint": ""
 }, {
 "prop": "k_sink",
@@ -87,13 +78,13 @@ spots = [{
 }]
 hidden = [{
 "item": "dial_phone",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range"]
 }, {
 "pool": "S2",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range"]
 }, {
 "pool": "S1",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range"]
 }]
 notes = [{
 "name": "note",
@@ -101,10 +92,12 @@ notes = [{
 "mark": Vector2(345, 65),
 "about": "#0"
 }]
-cat_patrol = [Vector2(344, 552), Vector2(760, 392), Vector2(472, 472), Vector2(616, 408)]
+cat_patrol = [Vector2(376, 360), Vector2(344, 552), Vector2(632, 552), Vector2(760, 392)]
 cat_speed = 0.64
 cat = true
 cat_chase = false
+cat_chase_scale = 0.68
+cat_suspect_time = 1.2
 tutorial = false
 open_rooms = ["kitchen", "living"]
 searchable_share = 0.00

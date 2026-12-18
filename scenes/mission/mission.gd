@@ -53,6 +53,9 @@ var treats := 0              # 고양이 간식 개수
 var energy_bars := 0         # 해씨 에너지바 개수
 var energy_t := 0.0          # 에너지바 남은 시간 (0 이면 효과 없음)
 var bubbles := 0             # 뽁뽁이 갑옷 개수 (고양이가 덮치면 자동으로 하나 쓴다)
+var ropes := 0               # 구출 밧줄 개수 (V: 잡힌 동료 하나 데려오기)
+var rope_used := false       # 구출 밧줄은 한 판에 한 번만 (남은 밧줄은 다음 판으로)
+var _caught: Array = []      # 고양이 바구니에 들어간 순서: [햄스터, 바구니에 그린 외형]
 var seed_run: SeedRun = null  # 오늘의 해씨 줍기 판이면 바닥 해씨·볼주머니 (D65)
 ## 정산 보고서 (캠페인에서 작전이 끝나면)
 var report: Dictionary = {}
@@ -85,6 +88,7 @@ func setup_campaign(p_stage: StageData) -> void:
 	treats = Profile.item_count("treat")
 	energy_bars = Profile.item_count("energy_bar")
 	bubbles = Profile.item_count("bubble_wrap")
+	ropes = Profile.item_count("rescue_rope")
 
 
 func search_time(sp: SearchSpot) -> float:
@@ -154,6 +158,10 @@ func _ready() -> void:
 		seed_run = SeedRun.new().setup(self, rs)
 		map.add_child(seed_run)   # 바닥 그림 위, 가구(World) 아래에 그려지도록
 	time_left = stage.time_limit
+	var stopwatch_used := false
+	if campaign and Profile.use_item("stopwatch"):
+		time_left += Profile.STOPWATCH_SECS
+		stopwatch_used = true
 	running = true
 	hud.bind(self)
 	if stage.tutorial:
@@ -163,6 +171,8 @@ func _ready() -> void:
 	else:
 		# 목표 물건 이름은 말하지 않는다: 왼쪽 위 목표 칸의 실루엣을 보고 추리 (사용자 요청 2026-12-17)
 		toast(I18n.t("mission.start"))
+	if stopwatch_used:
+		toast(I18n.t("mission.stopwatch_used", [int(Profile.STOPWATCH_SECS)]))
 	if DebugCapture.has_arg("autopilot"):
 		start_autopilot(demo_path())
 	elif DebugCapture.has_arg("demo"):
@@ -232,9 +242,11 @@ func _resolve_items() -> void:
 func _item_id_of(d: Dictionary) -> String:
 	if d.has("item"):
 		return str(d["item"])
-	var pool := ItemPools.pool(stage.chapter, str(d.get("pool", "S")))
+	# 튜토리얼: 혼자 나를 수 있는 가장 작은 등급(S1)만
+	var pool_key := "S1" if stage.tutorial else str(d.get("pool", "S"))
+	var pool := ItemPools.pool(stage.chapter, pool_key)
 	if pool.is_empty():
-		push_error("Mission: empty item pool %s for chapter %d" % [d.get("pool"), stage.chapter])
+		push_error("Mission: empty item pool %s for chapter %d" % [pool_key, stage.chapter])
 		return "sock"
 	# 한 판 안에서는 겹치지 않게 (다 쓰면 다시 섞어서)
 	var left := pool.filter(func(x: String) -> bool: return not _picked.has(x))
@@ -863,10 +875,32 @@ func _spawn_cat() -> void:
 	for p: Vector2 in (stage.cat_patrol if not stage.cat_patrol.is_empty() else map.patrol):
 		points.append(p)
 	points = _patrol_loop(points)
-	cat.call("setup", points, map.exit_rect)
+	cat.call("setup", points, map.exit_rect, _cat_start(points))
 	cat.set("speed_mult", stage.cat_speed)
 	cat.set("can_chase", stage.cat_chase)
+	cat.set("chase_scale", stage.cat_chase_scale)
+	cat.set("suspect_time", stage.cat_suspect_time)
 	cat.connect("alert", _on_cat_alert)
+
+
+## 고양이 출발 자리: 순찰 길 위 아무 곳 (판마다 랜덤). 햄스터 출발점에서 CAT_START_MIN px 안쪽은 피한다
+const CAT_START_MIN := 160.0
+
+func _cat_start(points: Array[Vector2]) -> int:
+	if points.is_empty():
+		return 0
+	var rng := RandomNumberGenerator.new()
+	if loot_seed >= 0:
+		rng.seed = loot_seed + 202
+	else:
+		rng.randomize()
+	var far: Array[int] = []
+	for i in points.size():
+		if points[i].distance_to(map.spawn_point) >= CAT_START_MIN:
+			far.append(i)
+	if far.is_empty():
+		return rng.randi_range(0, points.size() - 1)
+	return far[rng.randi_range(0, far.size() - 1)]
 
 
 ## 순찰 지점 사이를 길찾기로 이어 붙인다 (벽을 뚫고 가지 않게)
@@ -902,6 +936,50 @@ func use_energy_bar() -> bool:
 	energy_t = ENERGY_TIME
 	toast(I18n.t("mission.energy_used", [int(ENERGY_TIME), int(round((ENERGY_MULT - 1.0) * 100.0)), energy_bars]))
 	return true
+
+
+## V: 구출 밧줄 → 고양이 바구니에 가장 최근에 잡힌 동료를 대장 곁으로 데려온다
+func use_rescue_rope() -> bool:
+	if not running:
+		return false
+	if ropes <= 0:
+		toast(I18n.t("mission.no_rope"))
+		return false
+	if rope_used:
+		toast(I18n.t("mission.rope_once"))
+		return false
+	var got := rescuable()
+	if got == null:
+		toast(I18n.t("mission.no_one_caught"))
+		return false
+	ropes -= 1
+	rope_used = true
+	if campaign:
+		Profile.use_item("rescue_rope")
+	for i in range(_caught.size() - 1, -1, -1):
+		if _caught[i][0] == got:
+			if cat:
+				cat.call("release", _caught[i][1])
+			_caught.remove_at(i)
+			break
+	var at := squad.leader.global_position + Vector2(0, 12)
+	if map.nav.find_path("S", squad.leader.global_position, at).is_empty():
+		at = squad.leader.global_position
+	got.global_position = at
+	got.velocity = Vector2.ZERO
+	got.visible = true
+	squad.set_state(got, Hamster.State.FREE)
+	toast(I18n.t("mission.rope_used"))
+	return true
+
+
+## 구출 밧줄로 데려올 수 있는 동료 (바구니에 가장 최근에 들어간 햄스터, 없으면 null)
+func rescuable() -> Hamster:
+	for i in range(_caught.size() - 1, -1, -1):
+		var h: Hamster = _caught[i][0]
+		if is_instance_valid(h) and h.state == Hamster.State.CAPTURED:
+			return h
+	return null
 
 
 ## T: 고양이 간식을 대장 앞에 떨어뜨린다 → 고양이가 6초 동안 먹는다
@@ -1004,7 +1082,9 @@ func capture_hamster(h: Hamster) -> void:
 			toast(I18n.t("seedrun.pouch_lost", [lost]))
 	# 고양이 등 바구니에 담긴다 (대장 자리를 넘기기 전 외형으로)
 	if cat:
-		cat.call("carry", "leader" if h.is_leader() else h.look_id)
+		var look := "leader" if h.is_leader() else h.look_id
+		cat.call("carry", look)
+		_caught.append([h, look])
 	h.visible = false
 	if h.is_leader():
 		var next := _pick_successor(h)
@@ -1166,6 +1246,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		use_treat()
 	elif event.is_action_pressed("energy"):
 		use_energy_bar()
+	elif event.is_action_pressed("rescue"):
+		use_rescue_rope()
 	elif event.is_action_pressed("escape"):
 		try_escape()
 	else:

@@ -37,6 +37,10 @@ var _calm_t := 0.0
 var _last_alert := ""
 ## 스테이지마다 다른 고양이 빠르기
 var speed_mult := 1.0
+## 추격 속도만 따로 줄이는 배율 (판마다, StageData.cat_chase_scale)
+var chase_scale := 1.0
+## 눈치채고 쫓기 시작하기까지 (StageData.cat_suspect_time)
+var suspect_time := SUSPECT_TIME
 ## false 면 쫓아오지 않는다 (챕터 1 앞 작전): 햄스터를 봐도 멈추지 않고 순찰을 계속하며,
 ## 햄스터가 바로 앞(POUNCE)까지 와야 잡는다
 var can_chase := true
@@ -128,6 +132,28 @@ func carry(look_id: String) -> void:
 		_sprite.offset = _front.offset
 		_front.visible = true
 		_heads.visible = true
+	_rebuild_heads()
+
+
+## 구출 밧줄: 바구니에서 그 햄스터(외형)를 하나 꺼낸다. 바구니가 비면 보통 그림으로 돌아간다
+func release(look_id: String) -> void:
+	var i := carried.rfind(look_id)
+	if i < 0:
+		return
+	carried.remove_at(i)
+	if carried.is_empty():
+		_sprite.texture = SHEET
+		_walk_n = WALK_N
+		_cols = COLS
+		_sprite.frame = 0
+		_sprite.hframes = _cols
+		_sprite.offset = -FOOT
+		_front.visible = false
+		_heads.visible = false
+	_rebuild_heads()
+
+
+func _rebuild_heads() -> void:
 	for c in _heads.get_children():
 		_heads.remove_child(c)   # queue_free 만 하면 이번 프레임엔 아직 남아 개수가 틀린다
 		c.queue_free()
@@ -206,11 +232,12 @@ func _idle_frame() -> int:
 	return 0
 
 
-func setup(points: Array[Vector2], safe: Rect2) -> void:
+func setup(points: Array[Vector2], safe: Rect2, start := 0) -> void:
 	waypoints = points
 	exit_rect = safe
 	if not waypoints.is_empty():
-		global_position = waypoints[0]
+		_wp = clampi(start, 0, waypoints.size() - 1)
+		global_position = waypoints[_wp]
 
 
 ## 고양이 간식을 떨어뜨렸을 때: 그쪽으로 가서 secs 초 동안 먹는다 (추격 중이어도 멈춤)
@@ -294,7 +321,7 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 		_lost_t = 0.0
 		if mode == Mode.PATROL:
 			mode = Mode.SUSPECT
-			_suspect_t = SUSPECT_TIME_CALM if _calm_t > 0.0 else SUSPECT_TIME
+			_suspect_t = maxf(SUSPECT_TIME_CALM, suspect_time) if _calm_t > 0.0 else suspect_time
 			_set_alert("suspect")
 		elif mode == Mode.SUSPECT and not can_chase:
 			# 쫓지 않는 판: 눈치는 채지만("?") 멈추지 않고 순찰을 계속한다 (고양이는 아이템 없이는 서지 않는다).
@@ -314,7 +341,7 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 				mode = Mode.CHASE
 				_set_alert("chase")
 		elif mode == Mode.CHASE:
-			_step_toward(seen.global_position, CHASE_SPEED * speed_mult, delta)
+			_step_toward(seen.global_position, CHASE_SPEED * speed_mult * chase_scale, delta)
 			if global_position.distance_to(seen.global_position) <= POUNCE:
 				mode = Mode.RECOVER
 				_recover_t = CAPTURE_PAUSE
@@ -326,11 +353,13 @@ func tick(delta: float, hamsters: Array) -> Hamster:
 			_lost_t += delta
 			if _lost_t > 1.4:
 				mode = Mode.PATROL
+				_rejoin_patrol()
 				_set_alert("patrol")
 		elif mode == Mode.SUSPECT:
 			_suspect_t -= delta
 			if _suspect_t <= 0.0:
 				mode = Mode.PATROL
+				_rejoin_patrol()
 				_set_alert("patrol")
 		_patrol(delta)
 	return null
@@ -364,6 +393,17 @@ func _can_see(pos: Vector2) -> bool:
 	if dist > VISION or dist < 0.01:
 		return false
 	return facing.dot(to / dist) >= VISION_DOT
+
+
+## 쫓다가 놓치면 가장 가까운 순찰 길 지점부터 다시 돈다 (멀리 있는 다음 지점으로 벽을 향해 곧장 가지 않게)
+func _rejoin_patrol() -> void:
+	if waypoints.is_empty():
+		return
+	var best := 0
+	for i in waypoints.size():
+		if global_position.distance_squared_to(waypoints[i]) < global_position.distance_squared_to(waypoints[best]):
+			best = i
+	_wp = best
 
 
 func _patrol(delta: float, mult := 1.0) -> void:

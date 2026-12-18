@@ -16,8 +16,8 @@
  {
   "id": "d_woodcabinet1",
   "sprite": "mine/wood_cabinet",
-  "x": 430,
-  "y": 90,
+  "x": 437,
+  "y": 78,
   "scale": 1.58
  },
  {
@@ -103,8 +103,8 @@
  {
   "id": "d_heater1",
   "sprite": "mine/heater",
-  "x": 492,
-  "y": 353,
+  "x": 478,
+  "y": 364,
   "scale": 0.78
  },
  {
@@ -185,7 +185,7 @@
   "id": "k_fridge",
   "sprite": "mine/fridge_flower",
   "x": 751,
-  "y": 483,
+  "y": 486,
   "scale": 0.88
  },
  {
@@ -222,5 +222,12 @@
   "x": 631,
   "y": 43,
   "scale": 1.03
+ },
+ {
+  "id": "w_escapehole1",
+  "sprite": "mine/escape_hole",
+  "x": 576,
+  "y": 537,
+  "scale": 0.83
  }
 ]

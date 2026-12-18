@@ -36,7 +36,7 @@ var _prompt_panel: PanelContainer
 var _buttons := {}
 ## 아래 행동 버튼 (아이콘 버튼): 이름 → {box(버튼+이름 묶음), name(이름 글), count(개수 글)}
 var _bar := {}
-const BAR_ICONS := {"assign": "assign", "act": "action", "call": "call", "escape": "escape", "treat": "treat", "energy": "energy"}
+const BAR_ICONS := {"assign": "assign", "act": "action", "call": "call", "escape": "escape", "treat": "treat", "energy": "energy", "rescue": "rescue"}
 
 var _assign: PanelContainer
 var _assign_loot: Loot
@@ -351,8 +351,9 @@ func _build_buttons() -> void:
 		"escape": func() -> void: _m.try_escape(),
 		"treat": func() -> void: _m.use_treat(),
 		"energy": func() -> void: _m.use_energy_bar(),
+		"rescue": func() -> void: _m.use_rescue_rope(),
 	}
-	for k: String in ["assign", "act", "call", "escape", "treat", "energy"]:
+	for k: String in ["assign", "act", "call", "escape", "treat", "energy", "rescue"]:
 		row.add_child(_icon_button(k, acts[k]))
 	back.reset_size()
 	back.position = Vector2(roundf((W - back.size.x) * 0.5), H - back.size.y - 4)   # 화면 아래 가운데
@@ -789,8 +790,10 @@ func _refresh_buttons() -> void:
 	_buttons["escape"].disabled = not running or not _m.leader_in_exit() or _m.direct_team() != null
 	_buttons["treat"].disabled = not running or _m.treats <= 0 or _m.cat == null
 	_buttons["energy"].disabled = not running or _m.energy_bars <= 0
+	_buttons["rescue"].disabled = not running or _m.ropes <= 0 or _m.rope_used or _m.rescuable() == null
 	_bar["act"]["name"].text = _bar_name("act")
 	_bar["treat"]["count"].text = str(_m.treats)
+	_bar["rescue"]["count"].text = str(_m.ropes)
 	# 에너지바: 효과 중엔 남은 초, 아니면 개수
 	_bar["energy"]["count"].text = "%ds" % ceili(_m.energy_t) if _m.energy_t > 0.0 else str(_m.energy_bars)
 	for k: String in _bar:
@@ -858,7 +861,139 @@ func _tick_toast(delta: float) -> void:
 		_next_toast()
 
 
-# --- 결과 화면 -------------------------------------------------------------------
+# --- 결과 화면 (픽셀 점수판 · 프로젝트 갈색 톤) --------------------------------
+
+const RESULT_BG := Color("2a1d1a")
+const RESULT_FRAME := Color("c9a06a")
+const RESULT_FRAME_DARK := Color("5a4030")
+const RESULT_INNER := Color("3a2822")
+const RESULT_ROW := Color("241814")
+const RESULT_HQ := Color("d4a84a")
+const RESULT_STAR_ON := "res://assets/common/ui/hud/result_star_on.png"
+const RESULT_STAR_OFF := "res://assets/common/ui/hud/result_star_off.png"
+const RESULT_CHECK := "res://assets/common/ui/hud/result_check.png"
+const RESULT_CROSS := "res://assets/common/ui/hud/result_cross.png"
+const RESULT_SPARK := "res://assets/common/ui/hud/result_spark.png"
+const RESULT_FRAME_9 := "res://assets/common/ui/hud/result_frame_9.png"
+const SEED_TEX := "res://assets/common/items/sunflower_seed.png"
+const ESCAPE_TEX := "res://assets/common/ui/hud/escape.png"
+
+
+## 각진 픽셀 패널 (둥근 모서리 없음)
+func _result_box(bg: Color, border: Color, radius := 0, margin := 8, border_w := 2) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	sb.set_content_margin_all(margin)
+	sb.border_color = border
+	sb.set_border_width_all(border_w)
+	sb.anti_aliasing = false
+	sb.shadow_size = 0
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	return p
+
+
+## 겉 테두리: 9-slice 픽셀 나무 프레임 (모서리 장식 포함)
+func _result_pixel_frame(margin := 10) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var sb := StyleBoxTexture.new()
+	sb.texture = load(RESULT_FRAME_9)
+	sb.texture_margin_left = 16
+	sb.texture_margin_right = 16
+	sb.texture_margin_top = 16
+	sb.texture_margin_bottom = 16
+	sb.content_margin_left = margin
+	sb.content_margin_right = margin
+	sb.content_margin_top = margin
+	sb.content_margin_bottom = margin
+	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_STOP
+	return p
+
+
+func _result_btn(text: String, cb: Callable, w: float, h: float, bg: Color, fg: Color = TXT) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(w, h)
+	b.focus_mode = Control.FOCUS_NONE
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	b.add_theme_font_size_override("font_size", 11)
+	var n := StyleBoxFlat.new()
+	n.bg_color = bg
+	n.set_corner_radius_all(0)
+	n.border_color = Color("1e1210")
+	n.set_border_width_all(2)
+	n.anti_aliasing = false
+	n.content_margin_left = 6
+	n.content_margin_right = 6
+	var hv := n.duplicate()
+	hv.bg_color = bg.lightened(0.10)
+	hv.border_color = RESULT_FRAME
+	b.add_theme_stylebox_override("normal", n)
+	b.add_theme_stylebox_override("hover", hv)
+	b.add_theme_stylebox_override("pressed", hv)
+	b.add_theme_color_override("font_color", fg)
+	b.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.08))
+	b.add_theme_constant_override("outline_size", 2)
+	b.pressed.connect(cb)
+	return b
+
+
+func _result_tex(path: String, box: Vector2) -> TextureRect:
+	var tr := TextureRect.new()
+	if path != "" and ResourceLoader.exists(path):
+		tr.texture = load(path)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = box
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
+
+
+func _result_star(filled: bool) -> TextureRect:
+	return _result_tex(RESULT_STAR_ON if filled else RESULT_STAR_OFF, Vector2(32, 32))
+
+
+func _result_check_row(ok: bool, icon: TextureRect, text: String) -> PanelContainer:
+	var wrap := _result_box(RESULT_ROW, Color("1e1210"), 0, 4, 2)
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.add_child(row)
+	row.add_child(_result_tex(RESULT_CHECK if ok else RESULT_CROSS, Vector2(18, 18)))
+	if icon:
+		row.add_child(icon)
+	var lab := _label(text, 11, TXT if ok else DIM)
+	lab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lab)
+	return wrap
+
+
+func _result_title_row(success: bool) -> Control:
+	var wrap := Control.new()
+	wrap.custom_minimum_size = Vector2(280, 36)
+	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var title := _label(I18n.t("result.success") if success else I18n.t("result.fail"), 22, GOOD if success else BAD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_constant_override("outline_size", 6)
+	title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	wrap.add_child(title)
+	if success:
+		for pos: Vector2 in [Vector2(8, 4), Vector2(258, 6), Vector2(24, 22), Vector2(246, 20)]:
+			var sp := _result_tex(RESULT_SPARK, Vector2(12, 12))
+			sp.position = pos
+			wrap.add_child(sp)
+	return wrap
+
 
 func _show_result(r: MissionResult) -> void:
 	close_assign()
@@ -867,99 +1002,122 @@ func _show_result(r: MissionResult) -> void:
 	_result = Control.new()
 	_result.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_result.mouse_filter = Control.MOUSE_FILTER_STOP
+	_result.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_result)
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.55)
+	dim.color = Color(0, 0, 0, 0.62)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_result.add_child(dim)
-	var p := _panel(Color(0.16, 0.11, 0.12, 0.97))
-	p.size = Vector2(360, 200)
-	p.position = Vector2((W - p.size.x) * 0.5, (H - p.size.y) * 0.5)
-	_result.add_child(p)
+	# 겉: 9-slice 픽셀 나무 테두리
+	var outer := _result_pixel_frame(12)
+	outer.custom_minimum_size = Vector2(328, 0)
+	_result.add_child(outer)
+	var card := _result_box(RESULT_BG, Color("1e1210"), 0, 8, 2)
+	outer.add_child(card)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	p.add_child(v)
+	v.add_theme_constant_override("separation", 6)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(v)
 	if _m.seed_run:
-		_seed_run_result(p, v)
+		_seed_run_result(outer, v)
 		return
-	var title := _label(I18n.t("result.success") if r.success else I18n.t("result.fail"), 22, GOOD if r.success else BAD)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(title)
-	var stars := _label("★".repeat(r.stars) + "☆".repeat(3 - r.stars), 26, GOLD)
-	stars.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(_result_title_row(r.success))
+	# 별 3개 (픽셀)
+	var stars := HBoxContainer.new()
+	stars.alignment = BoxContainer.ALIGNMENT_CENTER
+	stars.add_theme_constant_override("separation", 8)
+	for i in 3:
+		stars.add_child(_result_star(i < r.stars))
 	v.add_child(stars)
-	# 실패했을 때만 이유를 적는다 (성공이면 별 조건 체크로 충분)
 	if not r.success:
 		var reason := _label(r.reason_text(), 11, DIM)
 		reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(reason)
-	# 별 조건 3개를 한 줄에: 필수 목표 / 추가 수익 / 전원 탈출
-	var checks := HBoxContainer.new()
-	checks.alignment = BoxContainer.ALIGNMENT_CENTER
-	checks.add_theme_constant_override("separation", 14)
-	for c: Array in [
-		[r.required_met, _m.required_text(), BAD],
-		[r.bonus_met, I18n.t("result.seeds_goal", [_comma(_m.stage.bonus_value)]), DIM],
-		[r.safe_escape, I18n.t("result.safe_escape"), DIM],
-	]:
-		checks.add_child(_label("%s %s" % ["✔" if c[0] else "✘", c[1]], 11, GOOD if c[0] else c[2]))
-	v.add_child(checks)
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
+	# 체크리스트
+	var checklist := _result_box(RESULT_INNER, Color("1e1210"), 0, 6, 2)
+	checklist.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(checklist)
+	var cl := VBoxContainer.new()
+	cl.add_theme_constant_override("separation", 4)
+	checklist.add_child(cl)
+	var req_icon: TextureRect = null
+	if not _m.stage.required.is_empty():
+		var rid := str(_m.stage.required.keys()[0])
+		var it := _m.item(rid)
+		if it and it.icon:
+			req_icon = _result_tex("", Vector2(20, 20))
+			req_icon.texture = it.icon
+	cl.add_child(_result_check_row(r.required_met, req_icon, _m.required_text()))
+	cl.add_child(_result_check_row(r.bonus_met, _result_tex(SEED_TEX, Vector2(16, 20)), I18n.t("result.seeds_goal", [_comma(_m.stage.bonus_value)])))
+	cl.add_child(_result_check_row(r.safe_escape, _result_tex(ESCAPE_TEX, Vector2(20, 20)), I18n.t("result.safe_escape")))
+	# 해씨 보상
+	var pay := _result_box(RESULT_ROW, RESULT_FRAME_DARK, 0, 8, 2)
+	pay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(pay)
+	var pay_v := VBoxContainer.new()
+	pay_v.add_theme_constant_override("separation", 2)
+	pay.add_child(pay_v)
+	var pay_row := HBoxContainer.new()
+	pay_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pay_row.add_theme_constant_override("separation", 8)
+	pay_v.add_child(pay_row)
+	pay_row.add_child(_result_tex(SEED_TEX, Vector2(24, 28)))
+	var gained := 0
 	if _m.campaign and not _m.report.is_empty():
-		# 해바라기씨 정산 한 줄 (본부 영입·상점에 쓴다). 최초 클리어 보상은 받은 판에만
-		var money := _label(I18n.t("result.total_fmt", [_comma(int(_m.report["total"])), _comma(Profile.seeds)]), 14, GOLD)
-		money.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(money)
+		gained = int(_m.report["total"])
+	else:
+		gained = r.total_value
+	var gain_l := _label(I18n.t("result.seeds_plus", [_comma(gained)]), 18, GOLD)
+	gain_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gain_l.add_theme_constant_override("outline_size", 4)
+	pay_row.add_child(gain_l)
+	if _m.campaign and not _m.report.is_empty():
+		var tot := _label(I18n.t("result.seeds_owned", [_comma(Profile.seeds)]), 11, DIM)
+		tot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		pay_v.add_child(tot)
 		for line: Array in _m.report["lines"]:
 			if line[0] != I18n.t("settle.sale"):
-				var extra := _label(I18n.t("result.extra_line", [line[0], _comma(int(line[1]))]), 11, GOOD)
+				var extra := _label(I18n.t("result.extra_line", [line[0], _comma(int(line[1]))]), 10, GOOD)
 				extra.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				v.add_child(extra)
+				pay_v.add_child(extra)
 		var ri := int(_m.report.get("rank_up", -1))
 		if ri >= 0:
-			var rk: Array = Settlement.rank_entry(ri)   # [등급, 명칭, 본부 모습] (I18n)
-			var up := _label(I18n.t("result.rank_up", [rk[0], rk[1], rk[2]]), 12, GOLD)
+			var rk: Array = Settlement.rank_entry(ri)
+			var up := _label(I18n.t("result.rank_up", [rk[0], rk[1], rk[2]]), 11, GOLD)
 			up.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			v.add_child(up)
-		var fresh: Array = _m.report.get("codex_new", [])
-		if not fresh.is_empty():
-			var names: PackedStringArray = []
-			for id: String in fresh:
-				names.append(_m.item(id).localized_name())
-			var cx := _label(I18n.t("result.codex_new", [", ".join(names)]), 11, DIM)
-			cx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			v.add_child(cx)
+			pay_v.add_child(up)
+	# 버튼
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 6)
+	v.add_child(row)
+	if _m.campaign:
 		var nx := _m.next_stage() if r.success else null
 		if nx:
 			var short := Profile.crew_size() < Profile.needed_crew(nx)
-			var label := I18n.t("ui.next_fmt", [nx.localized_name()]) if not short else I18n.t("result.need_crew", [Profile.needed_crew(nx)])
-			var nb := _button(label, func() -> void: _m.to_next(), 150, 32)
-			row.add_child(nb)
-		row.add_child(_button(I18n.t("ui.hq"), func() -> void: _m.to_hq(), 120, 32))
-		row.add_child(_button(I18n.t("ui.retry_r"), func() -> void: _m.restart(), 120, 32))
+			if short:
+				row.add_child(_result_btn(I18n.t("result.need_crew", [Profile.needed_crew(nx)]), func() -> void: _m.to_hq(), 118, 32, Color("5a4030")))
+			else:
+				row.add_child(_result_btn(I18n.t("ui.next_fmt", [nx.localized_name()]), func() -> void: _m.to_next(), 118, 32, Color("5a4030")))
+		row.add_child(_result_btn(I18n.t("result.retry"), func() -> void: _m.restart(), 90, 32, Color("6b4232")))
+		row.add_child(_result_btn(I18n.t("result.hq"), func() -> void: _m.to_hq(), 90, 32, RESULT_HQ, Color("2a1d1a")))
 	else:
-		var earned := _label(I18n.t("result.sale_line", [_comma(r.total_value)]), 14, GOLD)
-		earned.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		v.add_child(earned)
-		row.add_child(_button(I18n.t("ui.retry"), func() -> void: _m.restart(), 160, 36))
-	v.add_child(row)
-	# 줄 수에 맞춰 크기를 다시 잡고 화면 가운데로
-	p.size = Vector2(p.size.x, 0)
-	p.reset_size()
-	p.position = Vector2((W - p.size.x) * 0.5, maxf(4.0, (H - p.size.y) * 0.5))
+		row.add_child(_result_btn(I18n.t("ui.retry"), func() -> void: _m.restart(), 140, 32, Color("6b4232")))
+	outer.reset_size()
+	var sz := outer.get_combined_minimum_size()
+	outer.size = Vector2(maxi(324, int(sz.x)), int(sz.y))
+	outer.position = Vector2(floor((W - outer.size.x) * 0.5), floor(maxf(6.0, (H - outer.size.y) * 0.5)))
 
 
 ## 해씨 줍기 결과: 모은 해씨 → 받은 해씨 (또는 연습), 놓고 온 볼주머니
-func _seed_run_result(p: PanelContainer, v: VBoxContainer) -> void:
+func _seed_run_result(outer: PanelContainer, v: VBoxContainer) -> void:
 	var rep: Dictionary = _m.report
 	var banked := int(rep.get("banked", _m.seed_run.banked))
 	var center := func(l: Label) -> Label:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 		return l
-	center.call(_label(I18n.t("seedrun.result_title"), 22, GOLD))
+	center.call(_label(I18n.t("seedrun.result_title"), 20, GOLD))
 	center.call(_label(I18n.t("seedrun.result_banked", [_comma(banked)]), 14, TXT))
 	if bool(rep.get("practice", false)):
 		center.call(_label(I18n.t("seedrun.result_practice"), 11, DIM))
@@ -972,13 +1130,14 @@ func _seed_run_result(p: PanelContainer, v: VBoxContainer) -> void:
 		center.call(_label(I18n.t("seedrun.result_left", [left]), 11, DIM))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(_button(I18n.t("ui.hq"), func() -> void: _m.to_hq(), 120, 32))
-	row.add_child(_button(I18n.t("ui.retry_r"), func() -> void: _m.restart(), 120, 32))
+	row.add_theme_constant_override("separation", 6)
+	row.add_child(_result_btn(I18n.t("result.retry"), func() -> void: _m.restart(), 90, 32, Color("6b4232")))
+	row.add_child(_result_btn(I18n.t("result.hq"), func() -> void: _m.to_hq(), 90, 32, RESULT_HQ, Color("2a1d1a")))
 	v.add_child(row)
-	p.size = Vector2(p.size.x, 0)
-	p.reset_size()
-	p.position = Vector2((W - p.size.x) * 0.5, maxf(4.0, (H - p.size.y) * 0.5))
+	outer.reset_size()
+	var sz := outer.get_combined_minimum_size()
+	outer.size = Vector2(maxi(300, int(sz.x)), int(sz.y))
+	outer.position = Vector2(floor((W - outer.size.x) * 0.5), floor(maxf(6.0, (H - outer.size.y) * 0.5)))
 
 
 static func _comma(n: int) -> String:

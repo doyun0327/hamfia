@@ -22,24 +22,15 @@ time_events = {
 required = {
 "matchbox": 1
 }
-bonus_value = 130
+bonus_value = 50
 max_participants = 10
 max_concurrent_teams = 3
 loot = [{
-"pool": "S1",
-"pos": Vector2(600, 552),
-"show": Vector2(600, 552)
+"item": "matchbox",
+"pos": Vector2(680, 480),
+"show": Vector2(680, 480)
 }]
 spots = [{
-"prop": "k_fridge",
-"type": "fridge_flower",
-"name": "fridge_flower",
-"crew": 2,
-"time": 2.0,
-"front": Vector2(775, 542),
-"open": "mine__fridge_flower_open@88",
-"hint": ""
-}, {
 "prop": "k_sink",
 "type": "sink_counter",
 "name": "sink_counter",
@@ -68,20 +59,16 @@ spots = [{
 "hint": ""
 }]
 hidden = [{
-"item": "matchbox",
-"spots": ["k_sink", "k_ricecooker", "k_range"]
-}, {
 "pool": "S1",
-"spots": ["k_sink", "k_ricecooker", "k_range"]
-}, {
-"pool": "S2",
 "spots": ["k_sink", "k_ricecooker", "k_range"]
 }]
 notes = []
-cat_patrol = [Vector2(760, 392), Vector2(616, 408), Vector2(696, 456), Vector2(664, 520)]
+cat_patrol = [Vector2(728, 456), Vector2(600, 408), Vector2(632, 552), Vector2(712, 536)]
 cat_speed = 0.60
 cat = true
 cat_chase = false
+cat_chase_scale = 0.68
+cat_suspect_time = 1.2
 tutorial = true
 open_rooms = ["kitchen"]
 searchable_share = 0.00

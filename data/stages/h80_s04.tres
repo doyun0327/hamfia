@@ -42,7 +42,7 @@ spots = [{
 "name": "wood_cabinet",
 "crew": 1,
 "time": 2.0,
-"front": Vector2(484, 226),
+"front": Vector2(491, 214),
 "open": "mine__wood_cabinet_open@158",
 "hint": ""
 }, {
@@ -177,7 +177,7 @@ spots = [{
 "name": "fridge_flower",
 "crew": 2,
 "time": 2.0,
-"front": Vector2(775, 542),
+"front": Vector2(775, 545),
 "open": "mine__fridge_flower_open@88",
 "hint": ""
 }, {
@@ -241,10 +241,12 @@ notes = [{
 "mark": Vector2(740, 104),
 "about": "#1"
 }]
-cat_patrol = [Vector2(72, 504), Vector2(664, 552), Vector2(168, 152), Vector2(376, 408)]
+cat_patrol = [Vector2(152, 152), Vector2(248, 552), Vector2(344, 552), Vector2(376, 360), Vector2(600, 232), Vector2(760, 184), Vector2(760, 392), Vector2(632, 552)]
 cat_speed = 0.72
 cat = true
 cat_chase = true
+cat_chase_scale = 0.68
+cat_suspect_time = 1.2
 tutorial = false
 open_rooms = []
-searchable_share = 0.40
+searchable_share = 0.00

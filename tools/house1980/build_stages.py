@@ -38,7 +38,10 @@ SPOT_TYPES = {
 # 위에 물건을 올려 둘 수 있는 가구 (윗면 높이 = 그림 위에서 이 비율)
 SURFACES = {"lacquer_table": 0.25, "round_table": 0.2, "side_table": 0.2, "long_table": 0.25, "tv_stand": 0.3,
             "drawer_chest": 0.15, "dining_set": 0.35}
-SEARCHABLE_SHARE = 0.4
+# 뒤질 수 있는 가구는 언제나 모두 열린다 (사용자 결정 2026-12-18). 0.4 면 빈 가구의 40% 만 (작전마다 바뀜)
+SEARCHABLE_SHARE = 0.0
+CHASE_SCALE = 0.68
+SUSPECT_TIME = 1.2
 EVENTS = {60: "남은 시간 1분!", 30: "집사가 집 근처에 도착했어요!", 10: "현관문 밖에서 발소리가 들려요…"}
 
 KITCHEN = ["kitchen"]
@@ -53,7 +56,8 @@ ALL = []   # 비면 집 전체 (화장실까지)
 # 판마다 물건 4개: 필수 물건은 언제나 가구 안 (열어야 나온다), 바닥에 보이는 물건은 1~2판에만 1개 (무작위)
 STAGES = [
     dict(n=1, name="첫 잠입", first=270, time=150, rooms=KITCHEN, cat_speed=0.6, chase=False, tutorial=True,
-         required=[("matchbox", "hidden")], extra=[("S1", "floor")], hidden=["S1", "S2"], notes=0),
+         required=[("matchbox", (680, 480))], extra=[], hidden=["S1"], notes=0),
+    # ↑ 튜토리얼 (사용자 결정 2026-12-18): 필수(TARGET) 성냥갑은 바닥에 보이게, BONUS 는 가구 안 S1 하나 → 합계 60, 별 2 목표 50
     dict(n=2, name="따르릉 다이얼 전화기", first=340, time=160, rooms=LIVING, cat_speed=0.64, chase=False,
          required=[("dial_phone", "hidden")], extra=[("S1", "floor")], hidden=["S2", "S1"], notes=1),
     dict(n=3, name="안방으로", first=350, time=170, rooms=BEDROOM, cat_speed=0.68, chase=False,
@@ -145,7 +149,10 @@ def reachable(rooms, margin):
 
     ok = lambda p: in_open(p) and not blocked(p, margin, edges=False)
     sx, sy = MAP["spawn"]
-    start = (sx // 8 * 8 + 4, sy // 8 * 8 + 4)
+    # 시작점이 벽에 붙어 있으면 (탈출구멍 바로 앞) 큰 몸이 설 수 있는 가장 가까운 칸에서 시작
+    cells = [(sx // 8 * 8 + 4 + dx * 8, sy // 8 * 8 + 4 + dy * 8) for dy in range(-8, 9) for dx in range(-8, 9)]
+    cells.sort(key=lambda c: (c[0] - sx) ** 2 + (c[1] - sy) ** 2)
+    start = next((c for c in cells if ok(c)), (sx // 8 * 8 + 4, sy // 8 * 8 + 4))
     seen, todo = {start}, [start]
     while todo:
         x, y = todo.pop()
@@ -170,6 +177,39 @@ def free_points(rooms):
                 if not blocked((x, y)) and cell in reach:
                     pts.append((x, y))
     return pts
+
+
+def patrol_points(rooms, pick):
+    """고양이 순찰 지점: 열린 방마다 (큰 방 2곳·작은 방 1곳) 넣고, 가까운 방끼리 이어지게 한 바퀴로 늘어놓는다.
+    방이 하나뿐이면 그 방 안에서 4곳."""
+    open_rooms = [r for r in MAP["rooms"] if is_open(rooms, r)]
+    if len(open_rooms) <= 1:
+        return [pick.pick(wide=True) for _ in range(4)]
+    big = reachable(rooms, 18)
+    per_room = []
+    for name in open_rooms:
+        x0, y0, x1, y1 = room_rect(name)
+        pts = [q for q in pick.pts if x0 <= q[0] < x1 and y0 <= q[1] < y1 and (q[0] // 8 * 8 + 4, q[1] // 8 * 8 + 4) in big]
+        if not pts:
+            continue
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        if (x1 - x0) * (y1 - y0) < 5 * TS * 5 * TS or len(pts) < 2:
+            per_room.append([min(pts, key=lambda q: math.hypot(q[0] - cx, q[1] - cy))])
+        else:
+            a = max(pts, key=lambda q: math.hypot(q[0] - cx, q[1] - cy))
+            b = max(pts, key=lambda q: math.hypot(q[0] - a[0], q[1] - a[1]))
+            per_room.append([a, b])
+    # 고양이는 첫 지점에서 시작한다: 시작점(출구)에서 가장 먼 방부터, 가까운 방으로 차례로 (방 안 두 지점도 가까운 쪽부터)
+    sx, sy = MAP["spawn"]
+    far = max((q for ps in per_room for q in ps), key=lambda q: math.hypot(q[0] - sx, q[1] - sy))
+    cur, tour = far, []
+    while per_room:
+        g = min(per_room, key=lambda ps: min(math.hypot(q[0] - cur[0], q[1] - cur[1]) for q in ps))
+        per_room.remove(g)
+        g.sort(key=lambda q: math.hypot(q[0] - cur[0], q[1] - cur[1]))
+        tour += g
+        cur = g[-1]
+    return tour
 
 
 class Picker:
@@ -230,7 +270,13 @@ def entry(pairs):
 
 
 def build(st):
-    rooms = st["rooms"]
+    rooms = list(st["rooms"])
+    # 출구(탈출구멍·현관)가 있는 방은 언제나 열어 둔다: 닫혀 있으면 들어오지도 나가지도 못한다
+    ex = MAP["exit_rect"]
+    exit_room = room_at((ex[0] + ex[2] / 2, ex[1] + ex[3] / 2))
+    if rooms and exit_room and exit_room not in rooms:
+        rooms.insert(0, exit_room)
+        print(f"  ! {st['n']}판: 출구가 있는 방 {exit_room} 을 열린 방에 넣음")
     objs = [o for o in MAP["objects"] if is_open(rooms, o["room"])]
     spot_objs = [o for o in objs if sprite_type(o) in SPOT_TYPES]
     surfaces = [o for o in objs if sprite_type(o) in SURFACES]
@@ -243,12 +289,17 @@ def build(st):
             show = (o["x"] + o["w"] // 2, o["y"] + o["h"] * SURFACES[sprite_type(o)] + 6)
             loot.append(entry([(key, Q(val)), ("pos", V(front(o))), ("show", V(show))]))
             return
-        p = pick.pick()
+        p = where if isinstance(where, tuple) else pick.pick()   # (x, y): 정해 둔 바닥 자리
         loot.append(entry([(key, Q(val)), ("pos", V(p)), ("show", V(p))]))
 
     spot_ids = [o["id"] for o in spot_objs]
     # 큰 물건(M)은 앞이 넓게 비어 있는 뒤질 곳에만 숨긴다 (좁은 틈에서는 큰 물건을 못 끌고 나온다)
-    wide_ids = [o["id"] for o in spot_objs if not blocked(front(o), 22)]
+    # 큰 물건(M)은 그 가구 앞에서 출구까지 큰 몸으로 지나갈 길이 이어진 곳에만 숨긴다 (출구=시작점에서 넓게 퍼진 바닥)
+    big = reachable(rooms, 18)
+    def near_big(p):   # 가구 앞 자리 둘레 24px 안에 큰 몸이 지나가는 길이 있는가 (앞 자리 자체는 가구에 붙어 있다)
+        cx, cy = p[0] // 8 * 8 + 4, p[1] // 8 * 8 + 4
+        return any((cx + dx * 8, cy + dy * 8) in big for dy in range(-3, 4) for dx in range(-3, 4))
+    wide_ids = [o["id"] for o in spot_objs if not blocked(front(o), 22) and near_big(front(o))]
     # 숨길 곳은 그 판의 인원으로 열 수 있는 가구만 (1판은 대장 혼자: 1마리로 여는 곳, 그다음 판은 필요 인원 + 1까지)
     need = max(item_crew(i) for i, _ in st["required"])
     cap = need if st["n"] == 1 else need + 1
@@ -287,7 +338,7 @@ def build(st):
         notes.append(entry([("name", Q("note")), ("pos", V(p)), ("mark", V(mark)), ("about", Q("#%d" % i))]))
     if st["notes"] > len(notes):
         warn.append(f"쪽지 {st['notes']}개 중 {len(notes)}개 (열린 방에 벽 장식·숨긴 물건이 모자람)")
-    patrol = [pick.pick(wide=True) for _ in range(4)]
+    patrol = patrol_points(rooms, pick)
     req = {}
     for item, _ in st["required"]:
         req[item] = req.get(item, 0) + 1
@@ -308,9 +359,13 @@ def build(st):
         "hidden": "[" + ", ".join(hidden) + "]", "notes": "[" + ", ".join(notes) + "]",
         "cat_patrol": "[" + ", ".join(V(p) for p in patrol) + "]", "cat_speed": "%.2f" % st["cat_speed"],
         "cat": "true", "cat_chase": "true" if st["chase"] else "false",
+        # 추격 밸런스 (사용자 요청 2026-12-18: 5판에서 고양이가 너무 빨리 쫓아와 진행이 안 됨):
+        # 추격 속도 = 118 × 판 속도 × 0.68 ≈ 58~62 px/s (대장 70 보다 느림 → 빈손이면 달아날 수 있다, 운반팀은 잡힌다)
+        # 쫓기 시작까지 1.2초 ("?" 를 보고 숨을 틈)
+        "cat_chase_scale": "%.2f" % CHASE_SCALE, "cat_suspect_time": "%.1f" % SUSPECT_TIME,
         "tutorial": "true" if st.get("tutorial") else "false",
         "open_rooms": "[" + ", ".join(Q(r) for r in rooms) + "]",
-        # 안방이 열리는 3판부터 (가구가 많아지면) 빈 가구의 40% 만 뒤질 수 있게: 같은 판이라도 할 때마다 열리는 곳이 바뀐다
+        # SEARCHABLE_SHARE > 0 이면 3판부터 빈 가구 일부만 뒤질 수 있다 (지금은 0: 모두 열림)
         "searchable_share": "%.2f" % (SEARCHABLE_SHARE if st["n"] >= 3 else 0.0),
     }
     lines = ['[gd_resource type="Resource" script_class="StageData" format=3]', "",

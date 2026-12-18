@@ -15,6 +15,7 @@ const ACTIONS := {
 	"escape": [KEY_F],                 # 탈출 (출입구 안에서만)
 	"treat": [KEY_T],                  # 고양이 간식 떨어뜨리기
 	"energy": [KEY_G],                 # 해씨 에너지바 (운반 속도 잠깐 올리기)
+	"rescue": [KEY_V],                 # 구출 밧줄 (고양이 바구니에 잡힌 동료 하나 데려오기)
 	"confirm": [KEY_ENTER, KEY_KP_ENTER],
 	"back": [KEY_ESCAPE],
 	"fullscreen": [KEY_F11],

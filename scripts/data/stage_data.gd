@@ -48,6 +48,10 @@ extends Resource
 @export var cat_patrol := []
 ## 고양이 빠르기 배율
 @export var cat_speed := 1.0
+## 추격 속도에 한 번 더 곱하는 배율 (챕터 1 은 낮춰 대장이 달아날 수 있게). 순찰 속도에는 안 곱한다
+@export var cat_chase_scale := 1.0
+## 햄스터를 보고 쫓기 시작하기까지 ("?" 가 떠 있는 시간, 초)
+@export var cat_suspect_time := 0.7
 ## 고양이가 나오는지 (챕터 1 첫 작전은 이동·운반만 배우도록 고양이 없음)
 @export var cat := true
 ## 고양이가 쫓아오는지. false 면 햄스터를 봐도 멈춰서 쳐다보기만 한다 (챕터 1 의 1~5 작전)

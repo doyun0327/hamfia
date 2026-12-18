@@ -20,8 +20,12 @@ func _ready() -> void:
 	if DebugCapture.has_arg("hq"):
 		show_hq()
 		var hq: HQ = get_child(get_child_count() - 1)
-		if DebugCapture.get_arg("hq") in ["shop", "crew", "ops", "vault", "codex"]:
-			hq._set_tab(DebugCapture.get_arg("hq"))
+		var hq_tab := DebugCapture.get_arg("hq")
+		if hq_tab in ["shop", "crew"]:
+			hq.sub_tab = "shop" if hq_tab == "shop" else "recruit"
+			hq._set_tab("crew_hall")
+		elif hq_tab in ["ops", "vault", "crew_hall"]:
+			hq._set_tab(hq_tab)
 		return
 	if DebugCapture.has_arg("stage") and not DebugCapture.has_arg("capture") and not DebugCapture.has_arg("autopilot") and not _is_test_run():
 		start_stage(load("res://data/stages/%s.tres" % DebugCapture.get_arg("stage")))

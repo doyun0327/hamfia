@@ -18,6 +18,11 @@ var total_value := 0
 var time_left := 0.0
 
 
+## 탈출할 때 대장과 함께 나가는 것으로 치는 상태와 거리
+const FOLLOWING := [Hamster.State.FREE, Hamster.State.RETURNING, Hamster.State.WAITING_EXIT]
+const FOLLOW_RANGE := 120.0
+
+
 static func build(stage: StageData, p_claimed: Array[ItemData], p_escaped: bool, hamsters: Array[Hamster], exit_rect: Rect2, p_time_left: float) -> MissionResult:
 	var r := MissionResult.new()
 	r.result_id = "%s_%d" % [stage.id, Time.get_unix_time_from_system()]
@@ -31,10 +36,20 @@ static func build(stage: StageData, p_claimed: Array[ItemData], p_escaped: bool,
 			r.total_value += it.value
 	r.bonus_met = r.total_value >= stage.bonus_value
 	r.participants = hamsters.size()
+	# 대장이 출구 안에서 탈출하면, 대장 곁에서 따라다니던 동료도 함께 빠져나간 것으로 친다 (줄 끝이 구역 밖이어도).
+	# 물건을 나르는 중이거나 숨어 있어 멀리 떨어진 동료는 두고 간 것 (사용자 결정 2026-12-18)
+	var leader_out := false
+	var leader_pos := Vector2.ZERO
+	for h in hamsters:
+		if h.is_leader() and h.state != Hamster.State.CAPTURED:
+			leader_pos = h.global_position
+			leader_out = p_escaped and exit_rect.has_point(leader_pos)
 	for h in hamsters:
 		if h.state == Hamster.State.CAPTURED:
 			r.captured_count += 1
 		elif exit_rect.has_point(h.global_position):
+			r.safe_count += 1
+		elif leader_out and h.state in FOLLOWING and h.global_position.distance_to(leader_pos) <= FOLLOW_RANGE:
 			r.safe_count += 1
 	r.safe_escape = r.safe_count == r.participants
 	# 성공: 필수 목표 달성 (탈출했든 시간이 끝났든). 목표 없이 탈출하면 실패 (§31)

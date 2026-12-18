@@ -9,7 +9,7 @@ extends Node
 ##  Q2c 가구 위 물건: 침대 위 휴대폰·책상 위 머그컵·탁자 위 리모컨을 그림 앞에 서서도 집을 수 있음
 ##  Q3 경제 (계획서 §5.3 검증 1~5): 필수 목표만 하고 돈이 되면 바로 영입 → 재도전 없이 스테이지마다 필요 인원 충족,
 ##     손목시계는 LV.1 5마리 전원. 최초 획득 1,500 + 금고 기록, 다시 하면 반복 500 (최초 보상 중복 없음)
-##  Q4 실제 작전: 1980년대 집 1, 대장 혼자 주방 가구를 열어 성냥갑을 꺼내 출입구로 → 성공, 300해씨, 2판 열림
+##  Q4 실제 작전: 1980년대 집 1 (튜토리얼), 대장 혼자 바닥의 성냥갑 → 매트, 가구를 열어 BONUS → 매트, 탈출 → 별 3, 450해씨, 2판 열림
 ##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
@@ -238,10 +238,28 @@ func _q4_first_mission() -> void:
 		if tut and not seen_steps.has(tut.step):
 			seen_steps.append(tut.step)
 	get_tree().physics_frame.connect(track)
-	# 1980년대 집 1: 성냥갑은 주방 가구 안에 숨어 있다 → 그 가구 앞으로 가서 연다 (튜토리얼 화살표가 가리키는 곳)
-	var sp := m.spot_with("matchbox")
-	_expect(sp != null and sp.crew == 1, "Q4: the matchbox should be hidden in furniture one hamster can open")
-	_expect(tut.call("_sock_pos") == sp.front, "Q4: tutorial arrow (step 2) points at the hiding furniture")
+	# 1980년대 집 1 (튜토리얼, 2026-12-18): TARGET 성냥갑은 바닥에 보인다 → 들고 매트로 → BONUS 는 가구를 열어 → 탈출
+	var sock: Loot = null
+	for l in m.loots:
+		if l.item.id == "matchbox":
+			sock = l
+	_expect(sock != null, "Q4: the matchbox lies on the floor")
+	_expect(m.spot_with("matchbox") == null, "Q4: the matchbox is not hidden")
+	_expect(tut.call("_must_pos") == sock.global_position, "Q4: tutorial arrow (step 2) points at the matchbox")
+	await _go(m, sock.global_position + Vector2(0, sock.radius + 8))
+	await _frames(10)   # 물건 앞에 선 뒤 잠깐 (튜토리얼이 "E 로 들기" 단계를 보여 줄 틈)
+	_expect(m.nearby_loot() == sock, "Q4: leader at the matchbox")
+	_expect(m.start_direct(sock), "Q4: lift the matchbox alone")
+	await _go(m, m.exit_target(), "S", 90.0)
+	await _frames(30)
+	_expect(m.claimed_count("matchbox") == 1, "Q4: matchbox delivered")
+	# BONUS: 가구 안 S1 하나
+	var sp: SearchSpot = null
+	for s2 in m.spots:
+		if s2.content != "":
+			sp = s2
+	_expect(sp != null and sp.crew == 1, "Q4: one bonus hidden in furniture one hamster can open")
+	_expect(tut.step == 4 and tut.call("_bonus_pos") == sp.front, "Q4: tutorial points at the bonus furniture (step %d)" % tut.step)
 	await _go(m, sp.front)
 	await _frames(20)
 	_expect(m.start_search(sp), "Q4: search %s" % sp.id)
@@ -250,22 +268,21 @@ func _q4_first_mission() -> void:
 		if sp.opened:
 			break
 	await _frames(40)
-	var sock: Loot = null
+	var bonus: Loot = null
 	for l in m.loots:
-		if l.item.id == "matchbox":
-			sock = l
-	await _go(m, sock.global_position + Vector2(0, sock.radius + 8))
-	await _frames(10)   # 물건 앞에 선 뒤 잠깐 (튜토리얼이 "E 로 들기" 단계를 보여 줄 틈)
-	_expect(m.nearby_loot() == sock, "Q4: leader at the matchbox")
-	_expect(m.start_direct(sock), "Q4: lift the matchbox alone")
+		if is_instance_valid(l) and l.item.id != "matchbox" and l.is_free():
+			bonus = l
+	_expect(bonus != null, "Q4: bonus came out of the furniture")
+	await _go(m, bonus.global_position + Vector2(0, bonus.radius + 8))
+	await _frames(10)
+	_expect(m.start_direct(bonus), "Q4: lift the bonus")
 	await _go(m, m.exit_target(), "S", 90.0)
 	await _frames(30)
-	_expect(m.claimed_count("matchbox") == 1, "Q4: matchbox delivered")
 	get_tree().physics_frame.disconnect(track)
-	_expect(seen_steps == [0, 1, 2, 3, 4], "Q4: tutorial steps in order %s" % [seen_steps])
+	_expect(seen_steps == [0, 1, 2, 3, 4, 5], "Q4: tutorial steps in order %s" % [seen_steps])
 	m.try_escape()
-	_expect(m.result != null and m.result.success, "Q4: success")
-	_expect(Profile.seeds == 300, "Q4: settlement 300 (seeds %d)" % Profile.seeds)
+	_expect(m.result != null and m.result.success and m.result.stars == 3, "Q4: success with 3 stars (%s)" % [m.result.stars if m.result else -1])
+	_expect(Profile.seeds == 270 + 60 + 80 + 40, "Q4: settlement 450 (seeds %d)" % Profile.seeds)
 	_expect(Profile.is_unlocked(_stage(ROOM_STAGES[1])), "Q4: stage 2 unlocks")
 	var left := []
 	m.leave.connect(func(a: String) -> void: left.append(a))
