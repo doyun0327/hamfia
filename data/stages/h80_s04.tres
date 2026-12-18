@@ -10,7 +10,7 @@ place_name = "1980년대 오래된 가정집"
 map = "house_1980"
 chapter = 1
 order = 4
-description = "대청소 날! 괘종시계가 울리면 고양이가 보러 가요. 그 틈에 이불과 주전자를!"
+description = "꽃무늬 이불과 주전자를 찾아요. 고양이 조심!"
 unlock_after = "h80_s03"
 first_clear_reward = 450
 time_limit = 170.0
@@ -123,7 +123,7 @@ spots = [{
 "name": "cushion_red",
 "crew": 1,
 "time": 0.8,
-"front": Vector2(355, 464),
+"front": Vector2(195, 408),
 "open": "mine__cushion_red_open@97",
 "hint": "",
 "only_with_item": true,
@@ -134,7 +134,7 @@ spots = [{
 "name": "cushion_yellow",
 "crew": 1,
 "time": 0.8,
-"front": Vector2(397, 496),
+"front": Vector2(209, 307),
 "open": "mine__cushion_yellow_open@97",
 "hint": "",
 "only_with_item": true,
@@ -145,7 +145,7 @@ spots = [{
 "name": "cushion_pink",
 "crew": 1,
 "time": 0.8,
-"front": Vector2(513, 492),
+"front": Vector2(144, 306),
 "open": "mine__cushion_pink_open@97",
 "hint": "",
 "only_with_item": true,
@@ -156,7 +156,7 @@ spots = [{
 "name": "cushion_yellow",
 "crew": 1,
 "time": 0.8,
-"front": Vector2(355, 514),
+"front": Vector2(131, 410),
 "open": "mine__cushion_yellow_open@97",
 "hint": "",
 "only_with_item": true,
@@ -167,7 +167,7 @@ spots = [{
 "name": "tangerine_basket",
 "crew": 1,
 "time": 1.0,
-"front": Vector2(205, 269),
+"front": Vector2(167, 372),
 "open": "mine__tangerine_basket_open",
 "hint": "",
 "only_with_item": true
@@ -259,12 +259,6 @@ cat_suspect_time = 1.2
 tutorial = false
 open_rooms = []
 searchable_share = 0.00
-prop_moves = {
-"d_cushionred1": Vector2(330, 420),
-"d_cushionyellow1": Vector2(372, 452),
-"d_cushionpink1": Vector2(488, 448),
-"d_cushionyellow2": Vector2(330, 470),
-"d_lacquertable1": Vector2(150, 195)
-}
-clock_chime = 30.0
+prop_moves = {}
+clock_chime = 0.0
 night = false

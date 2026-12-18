@@ -64,15 +64,12 @@ STAGES = [
          required=[("dial_phone", "hidden")], extra=[("S1", "floor")], hidden=["S2", "S1"], notes=1),
     dict(n=3, name="안방으로", first=350, time=170, rooms=BEDROOM, cat_speed=0.68, chase=False,
          required=[("radio", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=1),
-    # 4판 「대청소 날」(사용자 요청 2026-12-18: 4·5판이 같은 집·같은 가구라 반복됨): 안방 방석 넷을 거실로 내놓고
-    # 앉은뱅이 밥상을 벽 쪽으로 밀었다 → 안방·거실 길이 3판과 달라진다. 괘종시계가 30초마다 울리면 고양이가 보러 간다
+    # 4판은 기본 배치 그대로 (대청소 날·괘종시계는 해 봤다가 되돌림, 사용자 결정 2026-12-18: 5판이 밤이라 충분히 다르다).
+    # 판마다 가구 배치는 moves={가구 id: (x, y)}, 괘종시계는 clock=초 로 다시 넣을 수 있다
     dict(n=4, name="온 집안 대작전", first=450, time=170, rooms=ALL, cat_speed=0.72, chase=True,
-         required=[("blanket", "hidden"), ("kettle", "hidden")], extra=[], hidden=["S1", "M3"], notes=2,
-         moves={"d_cushionred1": (330, 420), "d_cushionyellow1": (372, 452), "d_cushionpink1": (488, 448),
-                "d_cushionyellow2": (330, 470), "d_lacquertable1": (150, 195)},
-         clock=30.0),
+         required=[("blanket", "hidden"), ("kettle", "hidden")], extra=[], hidden=["S1", "M3"], notes=2),
     # 5판 「정전된 밤」: 어둡고 대장 둘레만 밝다, 고양이는 눈만 반짝·시야 짧음.
-    # 큰 물건(저금통)을 숨길 만큼 앞이 넓은 곳은 방석·세면대뿐이라, 방석이 안방에 있는 5판은 안방에서, 거실로 옮긴 4판은 거실에서 찾게 된다
+    # 큰 물건(저금통)을 숨길 만큼 앞이 넓은 곳은 방석·세면대뿐이다
     dict(n=5, name="빨간 돼지 저금통", first=0, time=180, rooms=ALL, cat_speed=0.76, chase=True,
          required=[("red_piggy_bank", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=2,
          night=True),
@@ -82,7 +79,7 @@ DESC = {   # 한국어 원문 (화면에는 en.json stage.h80_sNN.desc 가 나�
     1: "주방에서 성냥갑을 찾아요!",
     2: "다이얼 전화기를 찾아요. 쪽지가 단서예요!",
     3: "카세트 라디오를 찾아요. 세 마리가 필요해요!",
-    4: "대청소 날! 괘종시계가 울리면 고양이가 보러 가요. 그 틈에 이불과 주전자를!",
+    4: "꽃무늬 이불과 주전자를 찾아요. 고양이 조심!",
     5: "정전된 밤! 손전등 불빛으로 빨간 돼지 저금통을 다섯 마리가 함께!",
 }
 

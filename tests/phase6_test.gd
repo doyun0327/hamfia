@@ -14,7 +14,7 @@ extends Node
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
 ##  Q7 필수 물건이 여러 개: 하나만 반출하면 실패, 이유에 빠진 물건 이름. 필수 없이 F 는 한 번 경고 후 두 번째에 탈출
-##  Q8 판마다 다른 집: 1980 집 4판(대청소 날) 가구가 옮겨지고 모든 숨긴 곳·물건에 길이 있음, 괘종시계가 울리면 고양이가 보러 감.
+##  Q8 판마다 다른 집: 4판은 기본 배치. 4판 사본에 가구 옮기기·괘종시계를 넣으면 가구가 옮겨지고 길이 있고 고양이가 시계를 보러 감.
 ##     5판(정전된 밤) 어둠·손전등·고양이 시야 0.7
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
@@ -458,7 +458,11 @@ func _q7_missing_goal() -> void:
 
 
 func _q8_stage_twists() -> void:
-	var s4 := _stage("h80_s04")
+	# 4판은 기본 배치로 되돌렸다. 기능(판마다 가구 배치·괘종시계)은 4판 사본에 넣어 확인한다
+	var s4: StageData = _stage("h80_s04").duplicate()
+	_expect(_stage("h80_s04").prop_moves.is_empty() and _stage("h80_s04").clock_chime == 0.0, "Q8: stage 4 uses the default layout")
+	s4.prop_moves = {"d_cushionred1": Vector2(330, 420), "d_lacquertable1": Vector2(150, 195)}
+	s4.clock_chime = 30.0
 	var m := await _open(s4, 9, true)
 	var moved: Vector2 = s4.prop_moves["d_cushionred1"]
 	var prop: Node2D = m.map.props.get("d_cushionred1")
