@@ -57,13 +57,22 @@ spots = [{
 "front": Vector2(690, 398),
 "open": "mine__gas_range_open@98",
 "hint": ""
+}, {
+"prop": "d_fridgeside1",
+"type": "fridge_side",
+"name": "fridge_side",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(776, 539),
+"open": "mine__fridge_side_open",
+"hint": ""
 }]
 hidden = [{
 "pool": "S1",
 "spots": ["k_sink", "k_ricecooker", "k_range"]
 }]
 notes = []
-cat_patrol = [Vector2(728, 456), Vector2(600, 408), Vector2(632, 552), Vector2(712, 536)]
+cat_patrol = [Vector2(744, 488), Vector2(600, 408), Vector2(632, 552), Vector2(760, 392)]
 cat_speed = 0.60
 cat = true
 cat_chase = false

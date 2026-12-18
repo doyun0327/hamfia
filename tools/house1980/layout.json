@@ -182,13 +182,6 @@
   "y": 290
  },
  {
-  "id": "k_fridge",
-  "sprite": "mine/fridge_flower",
-  "x": 751,
-  "y": 486,
-  "scale": 0.88
- },
- {
   "id": "k_sink",
   "sprite": "mine/sink_counter",
   "x": 576,
@@ -208,13 +201,6 @@
   "x": 665,
   "y": 292,
   "scale": 0.98
- },
- {
-  "id": "d_diningset1",
-  "sprite": "mine/dining_set",
-  "x": 614,
-  "y": 407,
-  "scale": 1.09
  },
  {
   "id": "d_bathcabinet1",
@@ -253,14 +239,20 @@
  {
   "id": "w_familymottosign1",
   "sprite": "mine/family_motto_sign",
-  "x": 83,
-  "y": 41,
-  "scale": 0.9
+  "x": 95,
+  "y": 44,
+  "scale": 0.82
  },
  {
   "id": "r_persianrug1",
   "sprite": "mine/persian_rug",
   "x": 385,
   "y": 344
+ },
+ {
+  "id": "d_fridgeside1",
+  "sprite": "mine/fridge_side",
+  "x": 752,
+  "y": 466
  }
 ]

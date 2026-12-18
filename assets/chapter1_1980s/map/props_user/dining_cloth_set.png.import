@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u5w26g5suo0q"
-path="res://.godot/imported/mine__fridge_flower@88.png-f397b290ba78f215052b85f1f8cb529b.ctex"
+uid="uid://dvm0438xcb3jn"
+path="res://.godot/imported/dining_cloth_set.png-d7cb6b5006b992a0c53ec981273e47d1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/chapter1_1980s/map/props/mine__fridge_flower@88.png"
-dest_files=["res://.godot/imported/mine__fridge_flower@88.png-f397b290ba78f215052b85f1f8cb529b.ctex"]
+source_file="res://assets/chapter1_1980s/map/props_user/dining_cloth_set.png"
+dest_files=["res://.godot/imported/dining_cloth_set.png-d7cb6b5006b992a0c53ec981273e47d1.ctex"]
 
 [params]
 

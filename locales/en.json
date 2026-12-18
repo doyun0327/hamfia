@@ -453,6 +453,8 @@
   "spot.type.folded_quilt.name": "Folded Quilt",
   "spot.type.fridge_flower.hint": "Put it in the fridge.",
   "spot.type.fridge_flower.name": "Fridge",
+  "spot.type.fridge_side.hint": "Somewhere cold, behind the fridge doors.",
+  "spot.type.fridge_side.name": "Refrigerator",
   "spot.type.gas_range.hint": "Hid it in the oven under the gas range.",
   "spot.type.gas_range.name": "Gas Range Oven",
   "spot.type.grandfather_clock_wood.hint": "In the drawer under the grandfather clock.",

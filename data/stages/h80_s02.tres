@@ -84,16 +84,25 @@ spots = [{
 "front": Vector2(399, 157),
 "open": "mine__grandfather_clock_wood_open",
 "hint": ""
+}, {
+"prop": "d_fridgeside1",
+"type": "fridge_side",
+"name": "fridge_side",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(776, 539),
+"open": "mine__fridge_side_open",
+"hint": ""
 }]
 hidden = [{
 "item": "dial_phone",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1", "d_fridgeside1"]
 }, {
 "pool": "S2",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1", "d_fridgeside1"]
 }, {
 "pool": "S1",
-"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1", "d_fridgeside1"]
 }]
 notes = [{
 "name": "note",

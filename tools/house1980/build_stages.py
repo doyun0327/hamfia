@@ -24,7 +24,7 @@ TIER_VALUE = {"S1": 30, "S2": 60, "M3": 150, "M5": 300}
 # 뒤질 곳이 되는 가구 그림 종류: (필요 인원, 여는 시간, 추가 설정)
 #   only_with_item: 물건이 있을 때만 열린 그림으로 (귤 바구니·방석), flip: 뒤집히며 바뀜 (방석)
 SPOT_TYPES = {
-    "rice_cooker": (1, 1.2, []), "sink_counter": (1, 1.5, []), "gas_range": (1, 1.5, []), "fridge_flower": (2, 2.0, []),
+    "rice_cooker": (1, 1.2, []), "sink_counter": (1, 1.5, []), "gas_range": (1, 1.5, []), "fridge_flower": (2, 2.0, []), "fridge_side": (2, 2.0, []),
     "tangerine_basket": (1, 1.0, ["only_with_item"]), "folded_quilt": (1, 1.5, []),
     "cushion_yellow": (1, 0.8, ["only_with_item", "flip"]), "cushion_pink": (1, 0.8, ["only_with_item", "flip"]),
     "cushion_red": (1, 0.8, ["only_with_item", "flip"]), "cushion_teal": (1, 0.8, ["only_with_item", "flip"]),
@@ -38,7 +38,7 @@ SPOT_TYPES = {
 }
 # 위에 물건을 올려 둘 수 있는 가구 (윗면 높이 = 그림 위에서 이 비율)
 SURFACES = {"lacquer_table": 0.25, "round_table": 0.2, "side_table": 0.2, "long_table": 0.25, "tv_stand": 0.3,
-            "drawer_chest": 0.15, "dining_set": 0.35}
+            "drawer_chest": 0.15, "dining_set": 0.35, "dining_cloth_set": 0.3}
 # 뒤질 수 있는 가구는 언제나 모두 열린다 (사용자 결정 2026-12-18). 0.4 면 빈 가구의 40% 만 (작전마다 바뀜)
 SEARCHABLE_SHARE = 0.0
 CHASE_SCALE = 0.68

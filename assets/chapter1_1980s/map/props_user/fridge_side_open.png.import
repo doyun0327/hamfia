@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dubq8l55xwi4p"
-path="res://.godot/imported/mine__fridge_flower_open@88.png-775cd31c2b0e13473ab80c9c5333c3cb.ctex"
+uid="uid://ck8hnqiovfkhu"
+path="res://.godot/imported/fridge_side_open.png-57ed43b811d0782fd20774b518efc4cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/chapter1_1980s/map/props/mine__fridge_flower_open@88.png"
-dest_files=["res://.godot/imported/mine__fridge_flower_open@88.png-775cd31c2b0e13473ab80c9c5333c3cb.ctex"]
+source_file="res://assets/chapter1_1980s/map/props_user/fridge_side_open.png"
+dest_files=["res://.godot/imported/fridge_side_open.png-57ed43b811d0782fd20774b518efc4cc.ctex"]
 
 [params]
 

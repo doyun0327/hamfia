@@ -171,15 +171,6 @@ spots = [{
 "hint": "",
 "only_with_item": true
 }, {
-"prop": "k_fridge",
-"type": "fridge_flower",
-"name": "fridge_flower",
-"crew": 2,
-"time": 2.0,
-"front": Vector2(775, 545),
-"open": "mine__fridge_flower_open@88",
-"hint": ""
-}, {
 "prop": "k_sink",
 "type": "sink_counter",
 "name": "sink_counter",
@@ -224,16 +215,25 @@ spots = [{
 "front": Vector2(399, 157),
 "open": "mine__grandfather_clock_wood_open",
 "hint": ""
+}, {
+"prop": "d_fridgeside1",
+"type": "fridge_side",
+"name": "fridge_side",
+"crew": 2,
+"time": 2.0,
+"front": Vector2(776, 539),
+"open": "mine__fridge_side_open",
+"hint": ""
 }]
 hidden = [{
 "item": "red_piggy_bank",
 "spots": ["d_washbasin1", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2"]
 }, {
 "pool": "S1",
-"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "w_shower1", "w_toiletpaper2", "d_washbasin1", "d_vanity1", "d_slippers1", "d_jagaechest2", "d_toilet21", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range", "d_bathcabinet1", "d_grandfatherclockwood1"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "w_shower1", "w_toiletpaper2", "d_washbasin1", "d_vanity1", "d_slippers1", "d_jagaechest2", "d_toilet21", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_sink", "k_ricecooker", "k_range", "d_bathcabinet1", "d_grandfatherclockwood1", "d_fridgeside1"]
 }, {
 "pool": "S2",
-"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "w_shower1", "w_toiletpaper2", "d_washbasin1", "d_vanity1", "d_slippers1", "d_jagaechest2", "d_toilet21", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range", "d_bathcabinet1", "d_grandfatherclockwood1"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "w_shower1", "w_toiletpaper2", "d_washbasin1", "d_vanity1", "d_slippers1", "d_jagaechest2", "d_toilet21", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_sink", "k_ricecooker", "k_range", "d_bathcabinet1", "d_grandfatherclockwood1", "d_fridgeside1"]
 }, {
 "pool": "M3",
 "spots": ["d_washbasin1", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2"]
