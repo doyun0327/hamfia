@@ -58,25 +58,28 @@ SHEETS = {
     72: ["folded_quilt", "silk_quilt"],                 # 비단 이불: 왼쪽 개킴(기본) / 오른쪽 펼침(누르면)
     71: ["wood_cabinet", "wood_cabinet_open"],          # 나무 수납장: 왼쪽 닫힘 / 오른쪽 서랍·문 열림
     65: ["gas_range"], 64: ["gas_range_open"],         # 가스레인지 (닫힘 / 오븐 문 열림)
+    80: ["family_motto_sign"],                         # 가화만사성 현판 (벽에 거는 것)
+    81: ["persian_rug"],                               # 빨간 페르시아풍 깔개
     58: ["lacquer_table", "tangerine_basket", "tangerine_basket_open", "cushion_yellow", "cushion_pink", "cushion_red", "cushion_teal"],
 }
 # 고해상도 그림: 파일 → 조각 크기를 맞출 배율 (조각마다 같은 배율이라 병과 컵 크기 비율이 유지된다)
 SCALE = {44: 22 / 1380, 46: 64 / 1830, 47: 20 / 470, 56: 0.1, 57: 0.125, 58: 0.125, 59: 0.05, 60: 1 / 5.25, 61: 115 / 159, 62: 1 / 7.6,
          63: 128 / 1628, 66: 128 / 1628 * 1628 / 1260, 65: 64 / 816, 64: 64 / 816 * 1.05,
-         71: 114 / 752, 72: 93 / 720, 74: 72 / 730, 76: 1 / 19}   # 71 나무 수납장: 예전 폭 114 에 맞춤 (한 장에 같이 그려져 두 그림이 같은 크기)
+         71: 114 / 752, 72: 93 / 720, 74: 72 / 730, 76: 1 / 19,
+         80: 88 / 1640, 81: 128 / 1880}   # 80 현판: 벽지 띠(52px)에 들어가게 폭 88 / 81 깔개: 폭 128   # 71 나무 수납장: 예전 폭 114 에 맞춤 (한 장에 같이 그려져 두 그림이 같은 크기)
 WATERMARK = {"jagae_chest_open": (14, 14), "wood_cabinet": (10, 10), "wood_cabinet_open": (10, 10)}   # 이름 → 오른쪽 아래에서 지울 칸 (폭, 높이)
 FLIP_OPEN = ["cushion_yellow", "cushion_pink", "cushion_red", "cushion_teal"]   # 누르면 뒤집히는 것
 # 몸체 위치를 직접 정하는 열린 그림 (자동 찾기가 문짝을 몸체로 잘못 보는 것): 열린 그림에서 몸체 왼쪽 끝 x
 ALIGN = {"fridge_flower_open": 0, "jagae_sideboard_open": 5}
 ALIGN_TOP = {"bath_cabinet", "sink_counter", "gas_range", "wood_cabinet"}   # 열린 문이 아래로 내려오는 것은 윗선 맞춤
-DEFRINGE = {55}   # 흰 배경 시트: 둘레의 흰 찌꺼기를 벗겨 낸다 (반닫이·TV 받침장·작은 경대·둥근 탁자)
+DEFRINGE = {55, 80, 81}   # 흰 배경 시트: 둘레의 흰 찌꺼기를 벗겨 낸다 (반닫이·TV 받침장·작은 경대·둥근 탁자)
 OPEN_SCALE = {"folded_quilt_open": 0.8}   # 열린 그림 크기 배율 (사용자 요청 2026-12-17: 펼친 이불 80%)
 OPEN_FROM = {"folded_quilt": "silk_quilt"}   # 조각 → 열린 그림으로 쓸 다른 조각
 MIN_PIXELS = 120
 GAP = 1
 # 무늬 있는 배경(벽지·마루) 그림: 가구를 둘러싼 사각형 (원본 px) → GrabCut
 GRABCUT = {}   # {그림 번호: ((x0, y0, x1, y1), [확실한 배경 사각형…])}
-GAP_OF = {48: 10, 58: 40, 60: 24, 61: 6}    # 48: 슬리퍼 두 짝, 58: 바구니에서 굴러 나온 귤을 한 조각으로
+GAP_OF = {48: 10, 58: 40, 60: 24, 61: 6, 80: 30, 81: 40}   # 80: 현판 고리, 81: 깔개 술    # 48: 슬리퍼 두 짝, 58: 바구니에서 굴러 나온 귤을 한 조각으로
 BIG_MIN = {58: 8, 61: 1}             # 큰 그림의 찌꺼기 기준 배율 (58: 굴러 나온 작은 귤도 남긴다)
 ROWS = {58: 2}               # 여러 줄로 그린 그림: 줄마다 왼쪽부터 이름을 붙인다
 # 배경이 고르지 않은(압축 얼룩) 체크무늬: 채도 낮은 푸르스름한 회색이면 배경
@@ -409,6 +412,9 @@ def main():
             pad.alpha_composite(opened, (left, 0))
             made[name] = pad
         print(f"  {name}: 몸체 위치 {best_d}/{extra} → 왼쪽 여백 {left}, 오른쪽 여백 {right}")
+    # 손으로 그린 그림 (tools/house1980/hand/*.png): 오린 그림이 아니라 그대로 넣는다 (예: 괘종시계 서랍 열린 그림)
+    for f in sorted((Path(__file__).resolve().parent / "hand").glob("*.png")):
+        made[f.stem] = Image.open(f).convert("RGBA")
     HIRES.mkdir(parents=True, exist_ok=True)
     for f in HIRES.glob("*.png"):
         f.unlink()

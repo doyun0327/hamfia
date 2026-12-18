@@ -84,9 +84,9 @@
  {
   "id": "w_calendar1",
   "sprite": "mine/calendar",
-  "x": 39,
-  "y": 42,
-  "scale": 0.35
+  "x": 36,
+  "y": 60,
+  "scale": 0.21
  },
  {
   "id": "d_bolster21",
@@ -103,8 +103,8 @@
  {
   "id": "d_heater1",
   "sprite": "mine/heater",
-  "x": 478,
-  "y": 364,
+  "x": 475,
+  "y": 366,
   "scale": 0.78
  },
  {
@@ -249,5 +249,18 @@
   "x": 456,
   "y": 58,
   "scale": 0.56
+ },
+ {
+  "id": "w_familymottosign1",
+  "sprite": "mine/family_motto_sign",
+  "x": 83,
+  "y": 41,
+  "scale": 0.9
+ },
+ {
+  "id": "r_persianrug1",
+  "sprite": "mine/persian_rug",
+  "x": 385,
+  "y": 344
  }
 ]

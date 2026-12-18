@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3nd8pte3lxka"
-path="res://.godot/imported/mine__calendar@35.png-aebfde2df1c3a5ccaef3c9c1021147f4.ctex"
+uid="uid://dyjs7q46tckev"
+path="res://.godot/imported/mine__calendar@21.png-53e021eb6ff314447aac05017f957390.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/chapter1_1980s/map/props/mine__calendar@35.png"
-dest_files=["res://.godot/imported/mine__calendar@35.png-aebfde2df1c3a5ccaef3c9c1021147f4.ctex"]
+source_file="res://assets/chapter1_1980s/map/props/mine__calendar@21.png"
+dest_files=["res://.godot/imported/mine__calendar@21.png-53e021eb6ff314447aac05017f957390.ctex"]
 
 [params]
 

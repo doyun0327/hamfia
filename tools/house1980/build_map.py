@@ -32,7 +32,9 @@ H = A.hexc
 # 방 → 구역
 ZONE = {"main": "bedroom", "living": "living", "kitchen": "kitchen", "bath": "bathroom"}
 ZONE_LABEL = {"bedroom": "안방", "living": "거실", "kitchen": "주방", "bathroom": "화장실"}
-FLOOR_OF = {"main": "maru", "living": "maru", "kitchen": "checker", "bath": "bath"}
+# 바닥 (사용자 사진 2026-12-18): 안방·거실·주방은 노란 장판(128px 큰 칸, 얼룩), 화장실은 민트 타일
+FLOOR_OF = {"main": "jang", "living": "jang", "kitchen": "jang", "bath": "bath"}
+JANG = 4   # 장판 한 칸 = 4×4 타일 (128px): 타일 16종을 칸 안 자리별로 쓴다
 THEME_OF = {"bedroom": "panel", "living": "panel", "kitchen": "kitchen", "bathroom": "bath"}
 # 원룸의 큰 방(1~16칸)을 9번 칸 벽으로 나눈다: 왼쪽 안방(main), 오른쪽 거실(living), 벽 11~16줄에 문
 SPLIT_X = 9
@@ -40,13 +42,19 @@ SPLIT_DOOR = [SPLIT_X, 11, SPLIT_X, 16]  # 위 3칸은 벽면 그림, 아래 3�
 HIDE = [[736, 534], [200, 420], [460, 440], [676, 214]]
 PATROL = [[200, 420], [450, 450], [430, 186], [740, 440]]
 
-FLOORS = ["maru", "stone", "checker", "bath"]
+FLOORS = ["maru", "stone", "checker", "bath"] + ["jang_%d_%d" % (i, j) for j in range(JANG) for i in range(JANG)]
 THEMES = ["panel", "kitchen", "bath"]
 ENDS = ["", "l", "r", "lr"]
 
 WALNUT = (H("4a2c1c"), H("6b4128"), H("3a2014"))     # 진한 호두색 (기본, 밝은, 어두운)
 CREAM = (H("efe4c8"), H("f8f0dc"), H("d8ccb0"))
 HONEY = (H("c98d4e"), H("dba566"), H("a86f38"))
+# 노란 장판: 밝은 → 어두운 4단 + 이음매(어두운 줄·밝은 줄)
+YELLOW = (H("e9ba5b"), H("e4b04b"), H("dfa845"), H("d9a03f"))
+SEAM = (H("bd8a34"), H("f2cb72"))
+WALLPAPER = (H("eedfbf"), H("e6d2ad"), H("d2b07a"))   # 크림 바탕 · 옅은 그늘 · 문양
+WAINSCOT = (H("643820"), H("7a4729"), H("4e2a16"))   # 징두리: 기본 · 밝은 홈 · 어두운 홈
+MINT = (H("a7d8cc"), H("bfe6dc"), H("7fb6ab"), H("92c7bb"))   # 화장실: 타일 · 하이라이트 · 줄눈 · 얼룩
 
 
 def tile_ids():
@@ -62,9 +70,42 @@ def tile_ids():
     return ids, n
 
 
+_JANG_TEX = None
+
+
+def jang_texture():
+    """노란 장판 한 칸(128px): 부드러운 얼룩을 4단 색으로 나누고 2×2 디더로 섞는다. 위·왼쪽 가장자리가 이음매"""
+    global _JANG_TEX
+    if _JANG_TEX is not None:
+        return _JANG_TEX
+    N = TS * JANG
+    rnd = random.Random("jang")
+    blobs = [(rnd.uniform(0, N), rnd.uniform(0, N), rnd.uniform(14, 40), rnd.uniform(-1.0, 1.0)) for _ in range(16)]
+    t = A.img(N, N)
+    bayer = ((0.0, 0.5), (0.75, 0.25))
+    for y in range(N):
+        for x in range(N):
+            v = 0.15 * (x + y) / N                   # 오른쪽 아래로 살짝 어두워짐
+            for bx, by, r, k in blobs:
+                for ox in (-N, 0, N):                # 칸끼리 이어지게 감싸서 잰다
+                    for oy in (-N, 0, N):
+                        d2 = ((x - bx - ox) ** 2 + (y - by - oy) ** 2) / (r * r)
+                        if d2 < 4:
+                            v += k * 0.28 * (2.718 ** -d2)
+            lv = v * 2.2 + 1.2 + (bayer[y % 2][x % 2] - 0.375) * 0.6
+            A.put(t, x, y, YELLOW[max(0, min(3, int(lv)))])
+    A.rect(t, 0, 0, N, 1, SEAM[0]); A.rect(t, 0, 1, N, 1, SEAM[1])
+    A.rect(t, 0, 0, 1, N, SEAM[0]); A.rect(t, 1, 1, 1, N - 1, SEAM[1])
+    _JANG_TEX = t
+    return t
+
+
 def floor_tile(kind):
     t = A.img(TS, TS)
     rnd = random.Random(kind)
+    if kind.startswith("jang_"):
+        i, j = (int(v) for v in kind.split("_")[1:])
+        return jang_texture().crop((i * TS, j * TS, (i + 1) * TS, (j + 1) * TS))
     if kind == "maru":          # 꿀색 나무 마루: 가로 판 8px, 이음매 엇갈림, 결
         A.rect(t, 0, 0, TS, TS, HONEY[0])
         for i, y in enumerate(range(0, TS, 8)):
@@ -84,10 +125,13 @@ def floor_tile(kind):
         for y in range(0, TS, 8):
             for x in range(0, TS, 8):
                 A.rect(t, x, y, 8, 8, H("eee6c8") if (x // 8 + y // 8) % 2 == 0 else H("a9c27a"))
-    elif kind == "bath":        # 화장실 작은 하늘색 타일
-        A.rect(t, 0, 0, TS, TS, H("bfe0ea"))
-        for i in range(0, TS, 8):
-            A.rect(t, i, 0, 1, TS, H("f2f6f4")); A.rect(t, 0, i, TS, 1, H("f2f6f4"))
+    elif kind == "bath":        # 화장실 민트 타일 16px (사용자 사진): 줄눈 + 위·왼쪽 하이라이트 + 군데군데 물때
+        A.rect(t, 0, 0, TS, TS, MINT[0])
+        for i in range(0, TS, 16):
+            A.rect(t, i, 0, 1, TS, MINT[2]); A.rect(t, 0, i, TS, 1, MINT[2])
+            A.rect(t, i + 1, 1, 1, TS - 1, MINT[1]); A.rect(t, 1, i + 1, TS - 1, 1, MINT[1])
+        for _ in range(5):
+            A.put(t, rnd.randrange(2, TS), rnd.randrange(2, TS), MINT[3])
     return t
 
 
@@ -107,13 +151,19 @@ def face_strip(theme):
     s = A.img(TS, 96)
     if theme == "panel":        # 크림 세로 홈 판넬 + 몰딩 띠 + 진한 나무 징두리
         A.rect(s, 0, 0, TS, 6, WALNUT[1]); A.rect(s, 0, 5, TS, 1, WALNUT[2])      # 천장 몰딩
-        A.rect(s, 0, 6, TS, 52, CREAM[0])
-        for x in range(0, TS, 8):
-            A.rect(s, x, 6, 1, 52, CREAM[2]); A.rect(s, x + 1, 6, 1, 52, CREAM[1])
+        A.rect(s, 0, 6, TS, 52, WALLPAPER[0])                                      # 크림 벽지 (사용자 사진)
+        A.rect(s, 0, 6, TS, 2, WALLPAPER[1])                                       # 몰딩 아래 그늘
+        motif = ((2, 0), (1, 1), (2, 1), (3, 1), (0, 2), (2, 2), (4, 2), (2, 3), (1, 4), (3, 4))   # 작은 꽃 문양 5×5
+        for row, y0 in enumerate(range(9, 56, 8)):
+            for x0 in range(0 if row % 2 == 0 else 8, TS, 16):
+                for dx, dy in motif:
+                    if y0 + dy < 57:
+                        A.put(s, (x0 + 1 + dx) % TS, y0 + dy, WALLPAPER[2])
         A.rect(s, 0, 58, TS, 4, WALNUT[1]); A.rect(s, 0, 61, TS, 1, WALNUT[2])     # 몰딩 띠
-        A.rect(s, 0, 62, TS, 28, WALNUT[0])                                        # 징두리 판넬
-        for x in range(0, TS, 16):
-            A.rect(s, x, 62, 1, 28, WALNUT[2]); A.rect(s, x + 1, 62, 1, 28, WALNUT[1])
+        A.rect(s, 0, 62, TS, 28, WAINSCOT[0])                                      # 징두리: 세로 홈 판넬
+        for x in range(0, TS, 8):
+            A.rect(s, x, 62, 1, 28, WAINSCOT[2]); A.rect(s, x + 1, 62, 1, 28, WAINSCOT[1])
+        A.rect(s, 0, 62, TS, 1, WAINSCOT[1])
         A.rect(s, 0, 90, TS, 6, WALNUT[2])                                         # 걸레받이
     elif theme == "kitchen":    # 아이보리 벽 + 연두 타일 (싱크대 쪽 벽)
         A.rect(s, 0, 0, TS, 6, WALNUT[1])
@@ -125,12 +175,12 @@ def face_strip(theme):
         A.rect(s, 0, 90, TS, 6, WALNUT[2])
     else:                       # 화장실: 하늘색 타일 벽 + 짙은 띠
         A.rect(s, 0, 0, TS, 6, H("7a9aa6"))
-        for y in range(6, 90, 8):
-            A.rect(s, 0, y, TS, 8, H("cfe8ef"))
-            A.rect(s, 0, y, TS, 1, H("f2f6f4"))
+        for y in range(6, 90, 8):                                                  # 민트 작은 타일 (사용자 사진)
+            A.rect(s, 0, y, TS, 8, MINT[1])
+            A.rect(s, 0, y, TS, 1, MINT[2])
             for x in range(0, TS, 8):
-                A.rect(s, x, y, 1, 8, H("f2f6f4"))
-        A.rect(s, 0, 54, TS, 4, H("5f8fa6"))
+                A.rect(s, x, y, 1, 8, MINT[2])
+        A.rect(s, 0, 54, TS, 4, MINT[2])
         A.rect(s, 0, 90, TS, 6, H("7a9aa6"))
     return s
 
@@ -250,7 +300,8 @@ def main():
                 coll[y][x] = 1
                 continue
             room = g[y][x]
-            floor[y][x] = ids[("floor", FLOOR_OF[room])]
+            fk = FLOOR_OF[room]
+            floor[y][x] = ids[("floor", "jang_%d_%d" % (x % JANG, y % JANG) if fk == "jang" else fk)]
             k = face_index(x, y)
             if k is not None:
                 def is_face(xx):

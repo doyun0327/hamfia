@@ -21,7 +21,8 @@ OTHER = [("mine", ROOT / "assets" / "chapter1_1980s" / "map" / "props_user"),
 MINE_KIND = {
     "escape_hole": "wall",        # 탈출구멍: 벽에 그리는 장식 (부딪히지 않음)
     "calendar": "wall", "calendar_small": "wall", "frame": "wall", "shower": "wall", "toilet_paper": "wall",
-    "silk_quilt": "rug",
+    "silk_quilt": "rug", "persian_rug": "rug",
+    "family_motto_sign": "wall",   # 가화만사성 현판
     # 방석은 뒤질 곳(뒤집힘)이 될 수 있어 소품으로 둔다 (깔개는 게임에서 그림이 바뀌지 않는다). 충돌 없음 → 위로 지나간다
     "cushion_yellow": "decor", "cushion_pink": "decor", "cushion_red": "decor", "cushion_teal": "decor",
     "tangerine_basket": "decor",   # 밥상 위에 올려 두는 바구니 (뒤질 곳이 될 수 있다)

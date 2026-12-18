@@ -187,7 +187,7 @@ hidden = [{
 notes = [{
 "name": "note",
 "pos": Vector2(72, 184),
-"mark": Vector2(56, 63),
+"mark": Vector2(46, 73),
 "about": "#0"
 }]
 cat_patrol = [Vector2(152, 152), Vector2(248, 552), Vector2(344, 552), Vector2(376, 360), Vector2(632, 552), Vector2(760, 392)]
