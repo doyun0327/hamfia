@@ -56,8 +56,8 @@
  {
   "id": "d_foldedquilt1",
   "sprite": "mine/folded_quilt",
-  "x": 38,
-  "y": 450,
+  "x": 37,
+  "y": 449,
   "scale": 1.7
  },
  {
@@ -91,14 +91,14 @@
  {
   "id": "d_bolster21",
   "sprite": "mine/bolster2",
-  "x": 27,
-  "y": 484
+  "x": 32,
+  "y": 457
  },
  {
   "id": "d_bolster1",
   "sprite": "mine/bolster",
   "x": 78,
-  "y": 463
+  "y": 436
  },
  {
   "id": "d_heater1",
@@ -229,5 +229,25 @@
   "x": 576,
   "y": 537,
   "scale": 0.83
+ },
+ {
+  "id": "d_grandfatherclockwood1",
+  "sprite": "mine/grandfather_clock_wood",
+  "x": 377,
+  "y": 42
+ },
+ {
+  "id": "d_plantbig1",
+  "sprite": "mine/plant_big",
+  "x": 486,
+  "y": 47,
+  "scale": 0.37
+ },
+ {
+  "id": "d_plantflower1",
+  "sprite": "mine/plant_flower",
+  "x": 456,
+  "y": 58,
+  "scale": 0.56
  }
 ]

@@ -29,6 +29,7 @@ MINE_KIND = {
     "rice_cooker": "decor",        # 싱크대 위에 올려 둔다 (뒤질 곳)             # TV 받침장 위에 올려 둔다
     "barley_tea_bottle": "decor", "glass_cup": "decor", "slippers": "decor", "wash_basin": "decor",
     "bolster": "decor", "bolster2": "decor",
+    "plant_big": "decor", "plant_flower": "decor",   # 화분: 수납장 위에 올려 둔다
 }
 
 

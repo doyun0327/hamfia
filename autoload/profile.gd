@@ -27,11 +27,10 @@ const SHOP := {
 	"shoes": {"costs": [150, 350, 700]},
 	"gloves": {"costs": [200, 450, 900]},
 	"teeth": {"costs": [180, 420]},
-	"flashlight": {"costs": [300]},
 	"cart": {"costs": [250]},
 	"bundle": {"costs": [350]},
 }
-const SHOP_ORDER := ["shoes", "gloves", "teeth", "flashlight", "cart", "bundle"]
+const SHOP_ORDER := ["shoes", "gloves", "teeth", "cart", "bundle"]
 ## 소모품: 이름·설명은 I18n shop.{id}.name / .desc
 const CONSUMABLES := {
 	"treat": {"cost": 80, "max": 5},
@@ -41,6 +40,9 @@ const CONSUMABLES := {
 	"bubble_wrap": {"cost": 150, "max": 3},
 	# 초시계: 작전을 시작할 때 1개가 자동으로 쓰여 그 판 제한 시간 +30초 (캠페인 작전만)
 	"stopwatch": {"cost": 120, "max": 5},
+	# 손전등: 작전을 시작할 때 1개가 자동으로 쓰여 그 판에서 가장 값진 물건이 숨은 곳 하나가 반짝인다
+	# (예전엔 한 번 사면 계속 쓰는 장비 300 → 한 번 쓰는 소모품, 사용자 결정 2026-12-18)
+	"flashlight": {"cost": 100, "max": 3},
 	# 구출 밧줄: 작전 중 V → 고양이 바구니에 잡힌 동료 하나(가장 최근)를 대장 곁으로 데려온다
 	"rescue_rope": {"cost": 180, "max": 3},
 }
@@ -390,6 +392,11 @@ func from_dict(d: Dictionary) -> void:
 	items = {}
 	for k in d.get("items", {}):
 		items[str(k)] = int(d["items"][k])
+	# 예전 저장: 장비 손전등(300)을 샀으면 소모품 손전등 3개(100 × 3)로 바꿔 준다
+	if upgrades.has("flashlight"):
+		if int(upgrades["flashlight"]) > 0:
+			items["flashlight"] = mini(int(CONSUMABLES["flashlight"]["max"]), int(items.get("flashlight", 0)) + 3)
+		upgrades.erase("flashlight")
 	stage_records = d.get("stage_records", {})
 	legendary_acquired.clear()
 	for id in d.get("legendary_acquired", []):

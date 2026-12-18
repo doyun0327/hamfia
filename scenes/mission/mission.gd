@@ -45,7 +45,7 @@ var carry_mult := 1.0
 var search_mult := 1.0
 ## 플레이를 바꾸는 장비
 var has_cart := false        # 미니 수레: 직접 운반 때 한 마리 몫
-var has_flashlight := false  # 손전등: 가장 값진 숨긴 곳이 반짝
+var has_flashlight := false  # 손전등(소모품)을 가지고 들어왔는가: 시작할 때 하나 써서 가장 값진 숨긴 곳이 반짝
 var has_bundle := false      # 도둑 보따리: 직접 운반 중 작은 물건(S) 하나를 더 담는다
 ## 보따리에 담긴 물건 (직접 운반이 반출되면 함께 반출, 끊기면 그 자리에 떨어짐)
 var bundle: Loot = null
@@ -83,7 +83,7 @@ func setup_campaign(p_stage: StageData) -> void:
 	carry_mult = Profile.carry_mult()
 	search_mult = Profile.search_mult()
 	has_cart = Profile.has_gear("cart")
-	has_flashlight = Profile.has_gear("flashlight")
+	has_flashlight = Profile.item_count("flashlight") > 0
 	has_bundle = Profile.has_gear("bundle")
 	treats = Profile.item_count("treat")
 	energy_bars = Profile.item_count("energy_bar")
@@ -171,6 +171,8 @@ func _ready() -> void:
 	else:
 		# 목표 물건 이름은 말하지 않는다: 왼쪽 위 목표 칸의 실루엣을 보고 추리 (사용자 요청 2026-12-17)
 		toast(I18n.t("mission.start"))
+	if flashlight_used:
+		toast(I18n.t("mission.flashlight_used"))
 	if stopwatch_used:
 		toast(I18n.t("mission.stopwatch_used", [int(Profile.STOPWATCH_SECS)]))
 	if DebugCapture.has_arg("autopilot"):
@@ -267,8 +269,9 @@ func _spawn_loot() -> void:
 		_add_loot(item(loot_ids[i]), d["pos"], show_pos, I18n.t("mission.on_furniture") if show_pos.distance_to(d["pos"]) > 1.0 else "")
 	_hide_loot()
 	_spawn_notes()
-	if has_flashlight:
-		_light_best_spot()
+	if has_flashlight and campaign and _light_best_spot():
+		Profile.use_item("flashlight")
+		flashlight_used = true
 
 
 func _add_loot(it: ItemData, pos: Vector2, show_pos: Vector2, where: String) -> Loot:
@@ -347,19 +350,22 @@ func _spawn_notes() -> void:
 		notes.append(n)
 
 
-## 손전등: 가장 값진 물건이 숨은 곳 하나를 반짝이게 한다
-func _light_best_spot() -> void:
+var flashlight_used := false
+
+## 손전등: 가장 값진 물건이 숨은 곳 하나를 반짝이게 한다 (숨긴 물건이 없으면 false: 손전등을 쓰지 않는다)
+func _light_best_spot() -> bool:
 	var best: SearchSpot = null
 	for sp in spots:
 		if sp.content != "" and (best == null or item(sp.content).value > item(best.content).value):
 			best = sp
 	if best == null:
-		return
+		return false
 	var g := Glint.new()
 	g.name = "Glint_" + best.id
 	g.position = Vector2(best.center().x, best.prop.rect.position.y + 6.0) if best.prop else best.front
 	world.add_child(g)
 	best.set_meta("glint", g)
+	return true
 
 
 func glinting_spot() -> SearchSpot:

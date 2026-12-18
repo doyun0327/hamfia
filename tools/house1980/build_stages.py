@@ -31,6 +31,7 @@ SPOT_TYPES = {
     "jagae_chest": (2, 2.5, []), "jagae_sideboard": (2, 2.0, []), "jagae_wardrobe": (2, 2.5, []),
     "wood_cabinet": (1, 2.0, []), "tv_stand": (1, 1.5, []), "vanity": (1, 1.5, []), "vanity_small": (1, 1.5, []),
     "drawer_chest": (1, 1.5, []), "bandaji": (2, 2.0, []), "bath_cabinet": (1, 1.2, []),
+    "grandfather_clock_wood": (1, 1.5, []),   # 괘종시계 아래 서랍 (열린 그림 grandfather_clock_wood_open)
     # 화장실: 변기 물탱크·대야·슬리퍼·휴지걸이·샤워기·세면대 (열린 그림 없음 → 열면 흔들리기만)
     "toilet2": (1, 1.5, []), "toilet": (1, 1.5, []), "wash_basin": (1, 1.0, []), "slippers": (1, 0.8, []),
     "toilet_paper": (1, 1.0, []), "shower": (1, 1.0, []), "washbasin": (1, 1.2, []),

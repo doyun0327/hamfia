@@ -50,7 +50,7 @@ spots = [{
 "name": "folded_quilt",
 "crew": 1,
 "time": 1.5,
-"front": Vector2(118, 520),
+"front": Vector2(117, 519),
 "open": "mine__folded_quilt_open@170",
 "hint": ""
 }, {
@@ -161,16 +161,25 @@ spots = [{
 "front": Vector2(690, 398),
 "open": "mine__gas_range_open@98",
 "hint": ""
+}, {
+"prop": "d_grandfatherclockwood1",
+"type": "grandfather_clock_wood",
+"name": "grandfather_clock_wood",
+"crew": 1,
+"time": 1.5,
+"front": Vector2(399, 157),
+"open": "mine__grandfather_clock_wood_open",
+"hint": ""
 }]
 hidden = [{
 "item": "radio",
 "spots": ["d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2"]
 }, {
 "pool": "S1",
-"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "d_vanity1", "d_jagaechest2", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "d_vanity1", "d_jagaechest2", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1"]
 }, {
 "pool": "S2",
-"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "d_vanity1", "d_jagaechest2", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range"]
+"spots": ["d_tvstand1", "d_woodcabinet1", "d_foldedquilt1", "d_vanity1", "d_jagaechest2", "d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2", "d_tangerinebasket1", "k_fridge", "k_sink", "k_ricecooker", "k_range", "d_grandfatherclockwood1"]
 }, {
 "pool": "M3",
 "spots": ["d_cushionred1", "d_cushionyellow1", "d_cushionpink1", "d_cushionyellow2"]

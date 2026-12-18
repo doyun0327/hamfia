@@ -243,8 +243,10 @@ func _p7_cart() -> void:
 func _p8_flashlight() -> void:
 	Profile.reset()
 	Profile.seeds = 300
-	_expect(Profile.buy("flashlight"), "P8: buy flashlight")
+	_expect(Profile.buy_consumable("flashlight") and Profile.buy_consumable("flashlight"), "P8: buy 2 flashlights")
+	_expect(not Profile.SHOP.has("flashlight"), "P8: flashlight is no longer permanent gear")
 	var m := await _campaign(S1)
+	_expect(Profile.item_count("flashlight") == 1 and m.flashlight_used, "P8: one flashlight used at heist start")
 	var g := m.glinting_spot()
 	var best := 0
 	for sp in m.spots:
@@ -254,6 +256,9 @@ func _p8_flashlight() -> void:
 	print("[P8] flashlight: glint on %s (%s)" % [g.id if g else "-", g.content if g else "-"])
 	m.queue_free()
 	await get_tree().process_frame
+	# 예전 저장의 장비 손전등 → 소모품 3개
+	Profile.from_dict({"seeds": 0, "upgrades": {"flashlight": 1, "shoes": 1}})
+	_expect(Profile.item_count("flashlight") == 3 and not Profile.upgrades.has("flashlight") and Profile.level("shoes") == 1, "P8: old flashlight gear becomes 3 flashlights (%s / %s)" % [Profile.items, Profile.upgrades])
 
 
 func _p9_treat() -> void:
