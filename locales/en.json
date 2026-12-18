@@ -585,5 +585,10 @@
   "ui.reset_warn": "Press again to wipe the save and restart with just the leader",
   "ui.retry": "Retry Enter",
   "ui.retry_r": "Retry R",
-  "ui.settings": "Settings"
+  "ui.settings": "Settings",
+  "fail.escape_missing": "Escaped without: {0}",
+  "fail.timeout_missing": "Time's up — still missing: {0}",
+  "mission.escape_confirm": "Still missing: {0}. Press F again to escape anyway",
+  "mission.drop_stuck": "A friend was caught — {0} needs {1} paws, only {2} left",
+  "result.required_item": "{0} {1}/{2}"
 }

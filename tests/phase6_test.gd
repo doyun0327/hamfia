@@ -13,6 +13,7 @@ extends Node
 ##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
+##  Q7 필수 물건이 여러 개: 하나만 반출하면 실패, 이유에 빠진 물건 이름. 필수 없이 F 는 한 번 경고 후 두 번째에 탈출
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
 const MISSION := preload("res://scenes/mission/Mission.tscn")
@@ -36,6 +37,7 @@ func _ready() -> void:
 	await _q4_first_mission()
 	await _q5_watch()
 	await _q6_bundle()
+	await _q7_missing_goal()
 	print("")
 	if _fails.is_empty():
 		print("PHASE6 TEST: PASS")
@@ -428,3 +430,25 @@ func _campaign_stages() -> Array[StageData]:
 		if st.id not in ["mart_s01"]:
 			out.append(st)
 	return out
+
+
+func _q7_missing_goal() -> void:
+	var st := _stage("h80_s04")
+	var got: Array[ItemData] = [_item("kettle")]
+	var none: Array[Hamster] = []
+	var r := MissionResult.build(st, got, true, none, Rect2(), 10.0)
+	var blanket := _item("blanket").localized_name()
+	_expect(not r.success and r.missing == PackedStringArray([blanket]) and r.reason_text().contains(blanket), "Q7: kettle only should fail naming the blanket (%s)" % r.reason_text())
+	Profile.reset()
+	var m: Mission = MISSION.instantiate()
+	m.setup_campaign(_stage("room_s01"))
+	m.cat_enabled = false
+	add_child(m)
+	await get_tree().physics_frame
+	await _go(m, m.exit_target())
+	m.try_escape()
+	_expect(m.result == null, "Q7: first F without the goal should only warn")
+	m.try_escape()
+	_expect(m.result != null and not m.result.success, "Q7: second F escapes (and fails)")
+	print("[Q7] reason: %s | double-F escape: %s" % [r.reason_text(), m.result != null])
+	await _close(m)

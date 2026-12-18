@@ -548,6 +548,16 @@ func required_met() -> bool:
 	return MissionResult.required_done(stage, claimed)
 
 
+## 아직 반출하지 못한 필수 물건 이름 (모자란 개수가 있으면 "이불 ×2")
+func missing_required() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for id: String in stage.required:
+		var left := int(stage.required[id]) - claimed_count(id)
+		if left > 0:
+			out.append(item(id).localized_name() if left == 1 else I18n.t("mission.required_count", [item(id).localized_name(), left]))
+	return out
+
+
 func required_text() -> String:
 	var parts: PackedStringArray = []
 	for id: String in stage.required:
@@ -795,7 +805,11 @@ func cancel_team(t: CarryTeam) -> void:
 
 
 ## F: 출입구 안에서만 탈출
-func try_escape() -> void:
+## 필수 목표 없이 탈출하려 하면 한 번 묻는다: 3초 안에 F 를 한 번 더 누르면 탈출 (실수로 실패하지 않게)
+var _escape_armed_until := 0.0
+
+
+func try_escape(force := false) -> void:
 	if not running:
 		return
 	if direct_team():
@@ -803,6 +817,11 @@ func try_escape() -> void:
 		return
 	if not leader_in_exit():
 		toast(I18n.t("mission.escape_zone_only"))
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if not required_met() and not force and now > _escape_armed_until:
+		_escape_armed_until = now + 3.0
+		toast(I18n.t("mission.escape_confirm", [", ".join(missing_required())]))
 		return
 	finish(true)
 
@@ -1159,8 +1178,17 @@ func _drop_short_teams() -> void:
 		t.members = alive
 		if t.carrier_count() < t.loot.item.min_carriers:
 			var danger := _team_in_danger(t)
+			var it: ItemData = t.loot.item
 			t.cancel(danger)
-			toast(I18n.t("mission.drop_short", [t.loot.item.localized_name()]))
+			# 남은 도적단 전원으로도 못 드는 필수 물건이면, 이번 판은 그걸 반출할 수 없다고 분명히 알린다
+			var left := 0
+			for h in squad.hamsters:
+				if h.is_active():
+					left += 1
+			if stage.required.has(it.id) and left + (1 if has_cart else 0) < it.min_carriers:
+				toast(I18n.t("mission.drop_stuck", [it.localized_name(), it.min_carriers, left]))
+			else:
+				toast(I18n.t("mission.drop_short", [it.localized_name()]))
 
 
 ## 작전 중에 게임을 끄면 실패로 정산한다: 이미 현관까지 옮긴 물건만 실패 비율(40%)로, 첫 클리어·별 보상 없음 (사용자 요청 2026-12-17).

@@ -5,6 +5,8 @@ extends RefCounted
 var result_id := ""
 var stage_id := ""
 var claimed: Array[ItemData] = []
+## 반출하지 못한 필수 물건 이름 (실패 이유에 쓴다)
+var missing: PackedStringArray = []
 var required_met := false
 var bonus_met := false
 var escaped := false        # 탈출 버튼으로 끝냈는지 (아니면 시간 종료)
@@ -31,6 +33,15 @@ static func build(stage: StageData, p_claimed: Array[ItemData], p_escaped: bool,
 	r.escaped = p_escaped
 	r.time_left = p_time_left
 	r.required_met = required_done(stage, p_claimed)
+	for id: String in stage.required:
+		var n := 0
+		var it: ItemData = null
+		for c in p_claimed:
+			if c.id == id:
+				n += 1
+		if n < int(stage.required[id]):
+			it = load("res://data/items/%s.tres" % id)
+			r.missing.append(it.localized_name() if it else id)
 	for it in p_claimed:
 		if it.category == ItemData.Category.NORMAL:
 			r.total_value += it.value
@@ -80,5 +91,5 @@ func reason_text() -> String:
 	if success:
 		return I18n.t("fail.escape_ok") if escaped else I18n.t("fail.timeout_ok")
 	if escaped:
-		return I18n.t("fail.escape_no_goal")
-	return I18n.t("fail.timeout")
+		return I18n.t("fail.escape_missing", [", ".join(missing)]) if not missing.is_empty() else I18n.t("fail.escape_no_goal")
+	return I18n.t("fail.timeout_missing", [", ".join(missing)]) if not missing.is_empty() else I18n.t("fail.timeout")
