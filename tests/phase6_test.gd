@@ -430,7 +430,7 @@ func _q6_bundle() -> void:
 func _campaign_stages() -> Array[StageData]:
 	var out: Array[StageData] = []
 	for st in Profile.stage_list():
-		if st.id not in ["mart_s01"]:
+		if st.id not in ["mart_s01", "v90_s01"]:
 			out.append(st)
 	return out
 

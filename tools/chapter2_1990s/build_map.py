@@ -427,6 +427,40 @@ def main() -> None:
         objects.append({"id": oid, "sprite": spr, "x": x, "y": y, "w": im.width, "h": im.height, "scale": 1.0,
                         "layer": "wall_decor", "kind": "wall", "sort_y": y + im.height, "collision": [],
                         "walk_under": False, "room": room})
+    phone_path = OUT / "props" / "desk_phone.png"
+    if phone_path.exists():
+        phone = Image.open(phone_path)
+        objects.append({"id": "d_deskphone1", "sprite": "props/desk_phone.png",
+                        "x": 490, "y": 220, "w": phone.width, "h": phone.height, "scale": 1.0,
+                        "layer": "objects", "kind": "furniture", "sort_y": 220 + phone.height,
+                        "collision": [[568, 350, 84, 16]], "walk_under": False, "room": "hall"})
+    boxes_path = OUT / "props" / "cardboard_boxes.png"
+    if boxes_path.exists():
+        boxes = Image.open(boxes_path)
+        bx, by = 300, 410
+        objects.append({"id": "d_boxes1", "sprite": "props/cardboard_boxes.png",
+                        "x": bx, "y": by, "w": boxes.width, "h": boxes.height, "scale": 1.0,
+                        "layer": "objects", "kind": "furniture", "sort_y": by + boxes.height,
+                        "collision": [[bx + 12, by + boxes.height - 22, boxes.width - 24, 16]],
+                        "walk_under": False, "room": "hall"})
+    cabinet_path = OUT / "props" / "drawer_cabinet.png"
+    if cabinet_path.exists():
+        cabinet = Image.open(cabinet_path)
+        cx, cy = 296, 176
+        objects.append({"id": "d_cabinet1", "sprite": "props/drawer_cabinet.png",
+                        "x": cx, "y": cy, "w": cabinet.width, "h": cabinet.height, "scale": 1.0,
+                        "layer": "objects", "kind": "furniture", "sort_y": cy + cabinet.height,
+                        "collision": [[cx + 48, cy + cabinet.height - 18, cabinet.width - 64, 14]],
+                        "walk_under": False, "room": "hall"})
+    table_path = OUT / "props" / "side_table.png"
+    if table_path.exists():
+        table = Image.open(table_path)
+        tx, ty = 486, 400
+        objects.append({"id": "d_side_table1", "sprite": "props/side_table.png",
+                        "x": tx, "y": ty, "w": table.width, "h": table.height, "scale": 1.0,
+                        "layer": "objects", "kind": "furniture", "sort_y": ty + table.height,
+                        "collision": [[tx + 40, ty + table.height - 16, table.width - 56, 12]],
+                        "walk_under": False, "room": "hall"})
 
     # soft shadows: below wall faces / caps and to the right of vertical walls.
     sh = Image.new("RGBA", (MW * T, MH * T), (0, 0, 0, 0))
@@ -479,8 +513,9 @@ def main() -> None:
         for x in range(MW):
             if walls[y][x] >= 0:
                 img.alpha_composite(tiles[walls[y][x]], (x * T, y * T))
-    for o, im in zip(objects, (win, gd)):
-        img.alpha_composite(im, (o["x"], o["y"]))
+    for o in objects:
+        sprite = Image.open(OUT / o["sprite"]).convert("RGBA")
+        img.alpha_composite(sprite, (o["x"], o["y"]))
     img.resize((img.width * 2, img.height * 2), Image.NEAREST).save(PREVIEW)
 
     used = set()

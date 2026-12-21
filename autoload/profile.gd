@@ -65,6 +65,8 @@ const STAGES := [
 	"res://data/stages/house_s07.tres",
 	# 챕터 3: 동네 마트 (시험 판 하나, 2026-12-09 맵 확인용 — 판 데이터는 나중에)
 	"res://data/stages/mart_s01.tres",
+	# 챕터 2 1990년대 비디오방 시험 판: 전화기를 열면 수화기를 든 그림으로 바뀐다
+	"res://data/stages/v90_s01.tres",
 ]
 
 var seeds := 0

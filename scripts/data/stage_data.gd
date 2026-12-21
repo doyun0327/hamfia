@@ -80,7 +80,7 @@ func localized_desc() -> String:
 
 
 func localized_place() -> String:
-	var key: String = {"one_room": "stage.place.oneroom", "house_1980": "stage.place.house1980", "mart": "stage.place.mart"}.get(map, "stage.place.house")
+	var key: String = {"one_room": "stage.place.oneroom", "house_1980": "stage.place.house1980", "mart": "stage.place.mart", "video_1990": "stage.place.video1990"}.get(map, "stage.place.house")
 	return I18n.t(key, null, place_name)
 
 

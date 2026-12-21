@@ -14,6 +14,7 @@ const MAP_DIRS := {
 	"one_room": "res://assets/chapter1_oneroom/map/",
 	"house_1980": "res://assets/chapter1_1980s/map/",
 	"human_house": "res://assets/chapter2_house/map/",
+	"video_1990": "res://assets/chapter2_1990s/map/",
 	"mart": "res://assets/chapter3_mart/map/",
 }
 const DIR := "res://assets/chapter2_house/map/"

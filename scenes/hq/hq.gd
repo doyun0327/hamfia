@@ -524,6 +524,8 @@ func _chapters() -> Array[int]:
 func _current_chapter() -> int:
 	var cur := 1
 	for st in Profile.stage_list():
+		if st.id in ["mart_s01", "v90_s01"]:
+			continue
 		if Profile.is_unlocked(st):
 			cur = st.chapter
 	return cur
