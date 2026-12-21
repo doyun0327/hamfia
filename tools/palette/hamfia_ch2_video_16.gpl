@@ -1,0 +1,19 @@
+GIMP Palette
+Name: HAMFIA Ch2 Video 16
+Columns: 8
+37  42  61	Ch2_Shadow_Deep
+58  70  77	Ch2_Tile_Dark
+90  107 110	Ch2_Tile_Light
+105 100 90	Ch2_Wall_Shadow
+153 145 126	Ch2_Wall_Base
+199 190 153	Ch2_Floor_Glow
+234 224 189	Ch2_Lamp_Highlight
+59  40  34	Ch2_Wood_Dark
+102 70  56	Ch2_Wood_Base
+77  84  102	Ch2_Metal_TV
+59  122 158	Ch2_VHS_Blue
+79  138 107	Ch2_VHS_Green
+168 59  74	Ch2_VHS_Red
+212 165 89	Ch2_VHS_Yellow
+140 54  92	Ch2_Neon_Dim
+242 92  147	Ch2_Neon_Bright
