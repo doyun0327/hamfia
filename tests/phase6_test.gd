@@ -13,6 +13,9 @@ extends Node
 ##  Q3+ 금고·도감·등급: 손목시계로 F → E (rank_up), 반복 땐 승급 없음, 도감에 반출한 일반 물건과 횟수, 저장 왕복
 ##  Q4+ 튜토리얼: 원룸 1에서 단계가 움직이기 → 물건 → 직접 운반 → 반출 → 탈출 순으로 넘어감
 ##  Q6 도둑 보따리: 동전을 들고 가다 다른 동전 앞에서 E → 보따리에 담김 → 반출하면 둘 다. 내려놓으면 보따리 물건도 떨어짐
+##  Q7 필수 물건이 여러 개: 하나만 반출하면 실패, 이유에 빠진 물건 이름. 필수 없이 F 는 한 번 경고 후 두 번째에 탈출
+##  Q8 판마다 다른 집: 4판은 기본 배치. 4판 사본에 가구 옮기기·괘종시계를 넣으면 가구가 옮겨지고 길이 있고 고양이가 시계를 보러 감.
+##     5판(정전된 밤) 어둠·손전등·고양이 시야 0.7
 ##  Q5 실제 작전: 원룸 10, 5마리가 숨긴 곳을 열고 손목시계를 직접 운반 → 성공, 전설 최초 획득 1,500
 
 const MISSION := preload("res://scenes/mission/Mission.tscn")
@@ -36,6 +39,8 @@ func _ready() -> void:
 	await _q4_first_mission()
 	await _q5_watch()
 	await _q6_bundle()
+	await _q7_missing_goal()
+	await _q8_stage_twists()
 	print("")
 	if _fails.is_empty():
 		print("PHASE6 TEST: PASS")
@@ -428,3 +433,63 @@ func _campaign_stages() -> Array[StageData]:
 		if st.id not in ["mart_s01"]:
 			out.append(st)
 	return out
+
+
+func _q7_missing_goal() -> void:
+	var st := _stage("h80_s04")
+	var got: Array[ItemData] = [_item("kettle")]
+	var none: Array[Hamster] = []
+	var r := MissionResult.build(st, got, true, none, Rect2(), 10.0)
+	var blanket := _item("blanket").localized_name()
+	_expect(not r.success and r.missing == PackedStringArray([blanket]) and r.reason_text().contains(blanket), "Q7: kettle only should fail naming the blanket (%s)" % r.reason_text())
+	Profile.reset()
+	var m: Mission = MISSION.instantiate()
+	m.setup_campaign(_stage("room_s01"))
+	m.cat_enabled = false
+	add_child(m)
+	await get_tree().physics_frame
+	await _go(m, m.exit_target())
+	m.try_escape()
+	_expect(m.result == null, "Q7: first F without the goal should only warn")
+	m.try_escape()
+	_expect(m.result != null and not m.result.success, "Q7: second F escapes (and fails)")
+	print("[Q7] reason: %s | double-F escape: %s" % [r.reason_text(), m.result != null])
+	await _close(m)
+
+
+func _q8_stage_twists() -> void:
+	# 4판은 기본 배치로 되돌렸다. 기능(판마다 가구 배치·괘종시계)은 4판 사본에 넣어 확인한다
+	var s4: StageData = _stage("h80_s04").duplicate()
+	_expect(_stage("h80_s04").prop_moves.is_empty() and _stage("h80_s04").clock_chime == 0.0, "Q8: stage 4 uses the default layout")
+	s4.prop_moves = {"d_cushionred1": Vector2(330, 420), "d_lacquertable1": Vector2(150, 195)}
+	s4.clock_chime = 30.0
+	var m := await _open(s4, 9, true)
+	var moved: Vector2 = s4.prop_moves["d_cushionred1"]
+	var prop: Node2D = m.map.props.get("d_cushionred1")
+	_expect(prop != null and absf(m.map._object("d_cushionred1")["x"] - moved.x) < 0.5, "Q8: cushion should be moved for cleaning day")
+	var nav := m.map.nav
+	var exit := m.exit_target()
+	var bad: PackedStringArray = []
+	for sp in m.spots:
+		if sp.has_meta("locked"):
+			continue
+		if nav.find_path("S", m.map.spawn_point, sp.front).is_empty():
+			bad.append("reach " + sp.id)
+		if sp.content != "" and nav.find_path(m.item(sp.content).size_key(), sp.front, exit).is_empty():
+			bad.append("carry %s from %s" % [sp.content, sp.id])
+	_expect(bad.is_empty(), "Q8: s04 paths %s" % [bad])
+	m.chime()
+	_expect(m.cat.get("mode") == 5 and m.cat.get("distract_kind") == "sound", "Q8: clock chime should send the cat to look (mode %s)" % m.cat.get("mode"))
+	_expect(m.has_node("ClockChime"), "Q8: chime timer exists")
+	await _close(m)
+	var s5 := _stage("h80_s05")
+	m = await _open(s5, 9, true)
+	_expect(s5.night and m.has_node("Night") and m.world.has_node("Lantern"), "Q8: night darkness and lantern")
+	_expect(is_equal_approx(float(m.cat.get("vision_mult")), 0.7), "Q8: shorter cat vision at night")
+	var bad5: PackedStringArray = []
+	for sp in m.spots:
+		if sp.content != "" and m.map.nav.find_path(m.item(sp.content).size_key(), sp.front, m.exit_target()).is_empty():
+			bad5.append(sp.id)
+	_expect(bad5.is_empty(), "Q8: s05 carry paths %s" % [bad5])
+	print("[Q8] s04 moved cushion + chime ok=%s, s05 night ok=%s" % [bad.is_empty(), m.has_node("Night")])
+	await _close(m)

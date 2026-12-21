@@ -1040,14 +1040,16 @@ func _show_result(r: MissionResult) -> void:
 	var cl := VBoxContainer.new()
 	cl.add_theme_constant_override("separation", 4)
 	checklist.add_child(cl)
-	var req_icon: TextureRect = null
-	if not _m.stage.required.is_empty():
-		var rid := str(_m.stage.required.keys()[0])
+	# 필수 물건마다 한 줄: ✔ 주전자 1/1, ✘ 이불 0/1
+	for rid: String in _m.stage.required:
 		var it := _m.item(rid)
+		var need := int(_m.stage.required[rid])
+		var got := mini(_m.claimed_count(rid), need)
+		var req_icon: TextureRect = null
 		if it and it.icon:
 			req_icon = _result_tex("", Vector2(20, 20))
 			req_icon.texture = it.icon
-	cl.add_child(_result_check_row(r.required_met, req_icon, _m.required_text()))
+		cl.add_child(_result_check_row(got >= need, req_icon, I18n.t("result.required_item", [it.localized_name(), got, need])))
 	cl.add_child(_result_check_row(r.bonus_met, _result_tex(SEED_TEX, Vector2(16, 20)), I18n.t("result.seeds_goal", [_comma(_m.stage.bonus_value)])))
 	cl.add_child(_result_check_row(r.safe_escape, _result_tex(ESCAPE_TEX, Vector2(20, 20)), I18n.t("result.safe_escape")))
 	# 해씨 보상

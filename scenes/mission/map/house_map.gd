@@ -69,6 +69,84 @@ func _setup() -> void:
 	nav.build(size, _solids)
 
 
+## 이 작전만의 가구 배치를 적용한다 (가구 id → 새 왼쪽 위). 충돌·길찾기·그림자를 다시 만든다.
+## Mission 이 use_map 바로 뒤, 가구를 World 에 넣기 전에 부른다
+func apply_moves(moves: Dictionary) -> void:
+	if moves.is_empty():
+		return
+	for id in moves:
+		var o := _object(str(id))
+		if o.is_empty():
+			push_warning("HouseMap: prop_moves 에 없는 가구 %s" % id)
+			continue
+		var to: Vector2 = moves[id]
+		_shift(str(id), to - Vector2(float(o["x"]), float(o["y"])))
+	if has_node("Walls"):
+		var w := get_node("Walls")
+		remove_child(w)
+		w.free()
+	_build_collision()
+	nav.build(size, _solids)
+	_shadows = _bake_shadows()
+	queue_redraw()
+
+
+func _object(id: String) -> Dictionary:
+	for o: Dictionary in data["objects"]:
+		if o["id"] == id:
+			return o
+	return {}
+
+
+## 가구 하나와 그 위에 올린 소품(on)을 함께 옮긴다
+func _shift(id: String, d: Vector2) -> void:
+	for o: Dictionary in data["objects"]:
+		if o["id"] != id:
+			continue
+		o["x"] = float(o["x"]) + d.x
+		o["y"] = float(o["y"]) + d.y
+		o["sort_y"] = float(o["sort_y"]) + d.y
+		var moved: Array = []
+		for c: Array in o["collision"]:
+			moved.append([float(c[0]) + d.x, float(c[1]) + d.y, c[2], c[3]])
+		o["collision"] = moved
+	for o: Dictionary in data["objects"]:
+		if str(o.get("on", "")) == id:
+			_shift(o["id"], d)
+
+
+## 가구 그림자를 다시 굽는다 (맵 빌더와 같은 규칙: 아래쪽 절반 실루엣을 (+4, +3), 반투명)
+func _bake_shadows() -> Texture2D:
+	var img := Image.create_empty(int(size.x), int(size.y), false, Image.FORMAT_RGBA8)
+	var c := Color8(40, 24, 18, 70)
+	for o: Dictionary in data["objects"]:
+		if o["kind"] != "furniture":
+			continue
+		var src := texture_of(o).get_image()
+		if src == null:
+			continue
+		if src.is_compressed():
+			src.decompress()
+		var ox := int(o["x"]) + 4
+		var oy := int(o["y"]) + 3
+		for y in range(src.get_height() / 2, src.get_height()):
+			for x in src.get_width():
+				if src.get_pixel(x, y).a > 0.0:
+					var px := ox + x
+					var py := oy + y
+					if px >= 0 and py >= 0 and px < img.get_width() and py < img.get_height():
+						img.set_pixel(px, py, c)
+	return ImageTexture.create_from_image(img)
+
+
+## 이름 종류가 kind 로 시작하는 첫 가구 (예: "d_grandfatherclock")
+func find_prop(prefix: String) -> Dictionary:
+	for o: Dictionary in data["objects"]:
+		if str(o["id"]).begins_with(prefix):
+			return o
+	return {}
+
+
 func _load() -> void:
 	dir = map_dir(map_name)
 	var f := FileAccess.open(dir + "map.json", FileAccess.READ)

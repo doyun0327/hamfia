@@ -138,6 +138,7 @@ func _ready() -> void:
 		stage = stage.duplicate()
 		stage.time_limit = float(DebugCapture.get_arg("time"))
 	map.use_map(stage.map)   # 원룸/인간의 집 (가구를 World 에 넣기 전에)
+	map.apply_moves(stage.prop_moves)   # 이 작전만의 가구 배치 (대청소 날 등)
 	leader_input.joystick = joystick
 	if speed_mult != 1.0:
 		tuning = tuning.duplicate()
@@ -153,6 +154,8 @@ func _ready() -> void:
 	_spawn_squad()
 	_setup_camera()
 	_spawn_cat()
+	_setup_clock()
+	_setup_night()
 	if stage.seed_run:
 		var rs := loot_seed if loot_seed >= 0 else hash(Profile.today())
 		seed_run = SeedRun.new().setup(self, rs)
@@ -426,6 +429,117 @@ func _setup_camera() -> void:
 func _process(_delta: float) -> void:
 	if squad.leader:
 		camera.global_position = squad.leader.global_position + Vector2(0, -8)
+		if _lantern:
+			_lantern.global_position = squad.leader.global_position + Vector2(0, -6)
+	if _eyes:
+		_eyes.queue_redraw()
+
+
+# --- 괘종시계 (대청소 날) ---------------------------------------------------------
+
+var _clock_pos := Vector2.INF
+
+
+func _setup_clock() -> void:
+	if stage.clock_chime <= 0.0:
+		return
+	var o := map.find_prop("d_grandfatherclock")
+	if o.is_empty():
+		return
+	_clock_pos = Vector2(float(o["x"]) + float(o["w"]) / 2.0, float(o["y"]) + float(o["h"]) + 8.0)
+	var t := Timer.new()
+	t.name = "ClockChime"
+	t.wait_time = stage.clock_chime
+	t.autostart = true
+	t.timeout.connect(chime)
+	add_child(t)
+
+
+## 괘종시계가 울린다: 고양이가 시계 앞으로 가서 잠깐 쳐다본다 (그 틈에 반대쪽에서 옮긴다)
+func chime() -> void:
+	if not running or _clock_pos == Vector2.INF:
+		return
+	var top := _clock_pos + Vector2(0, -60)
+	var fx := ChimeNotes.new()
+	fx.position = top
+	world.add_child(fx)
+	toast(I18n.t("mission.clock_chime"))
+	if cat == null:
+		return
+	var path: Array[Vector2] = []
+	for q in map.nav.find_path("M", cat.global_position, _clock_pos):
+		path.append(q)
+	cat.call("distract", _clock_pos, 3.5, path, "sound")
+
+
+# --- 정전된 밤 ---------------------------------------------------------------
+
+var _lantern: PointLight2D
+var _eyes: Node2D
+
+
+func _setup_night() -> void:
+	if not stage.night:
+		return
+	var dark := CanvasModulate.new()
+	dark.name = "Night"
+	dark.color = Color(0.17, 0.16, 0.28)
+	add_child(dark)
+	# 대장 둘레만 밝은 손전등 불빛
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 1, 1))
+	grad.set_color(1, Color(1, 1, 1, 0))
+	grad.add_point(0.55, Color(1, 1, 1, 0.85))
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 256
+	_lantern = PointLight2D.new()
+	_lantern.name = "Lantern"
+	_lantern.texture = tex
+	_lantern.color = Color(1.0, 0.92, 0.72)
+	_lantern.energy = 1.15
+	world.add_child(_lantern)
+	if cat:
+		cat.set("vision_mult", 0.7)
+	# 고양이 눈: 어둠(CanvasModulate)이 닿지 않는 층에 따로 그린다
+	var layer := CanvasLayer.new()
+	layer.name = "NightEyes"
+	layer.follow_viewport_enabled = true
+	layer.layer = 1
+	add_child(layer)
+	move_child(layer, $UI.get_index())
+	_eyes = Node2D.new()
+	_eyes.draw.connect(_draw_cat_eyes)
+	layer.add_child(_eyes)
+	toast(I18n.t("mission.night_start"))
+
+
+func _draw_cat_eyes() -> void:
+	if cat == null or not is_instance_valid(cat):
+		return
+	var p: Vector2 = cat.global_position
+	var d := str(cat.get("_dir"))
+	var eyes: Array[Vector2] = []
+	match d:
+		"down":
+			eyes = [Vector2(-7, -44), Vector2(7, -44)]
+		"left":
+			eyes = [Vector2(-30, -38)]
+		"right":
+			eyes = [Vector2(30, -38)]
+		_:
+			eyes = []   # 뒷모습: 눈이 안 보인다
+	var blink := fmod(Time.get_ticks_msec() / 1000.0, 3.2) < 0.12
+	for e in eyes:
+		if blink:
+			_eyes.draw_line(p + e + Vector2(-2, 0), p + e + Vector2(2, 0), Color(1.0, 0.9, 0.35), 1.0)
+			continue
+		_eyes.draw_circle(p + e, 4.0, Color(1.0, 0.85, 0.3, 0.18))
+		_eyes.draw_circle(p + e, 1.6, Color(1.0, 0.95, 0.45))
 
 
 # --- 매 프레임 규칙 ---------------------------------------------------------------
@@ -546,6 +660,16 @@ func claimed_count(id: String) -> int:
 
 func required_met() -> bool:
 	return MissionResult.required_done(stage, claimed)
+
+
+## 아직 반출하지 못한 필수 물건 이름 (모자란 개수가 있으면 "이불 ×2")
+func missing_required() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for id: String in stage.required:
+		var left := int(stage.required[id]) - claimed_count(id)
+		if left > 0:
+			out.append(item(id).localized_name() if left == 1 else I18n.t("mission.required_count", [item(id).localized_name(), left]))
+	return out
 
 
 func required_text() -> String:
@@ -795,7 +919,11 @@ func cancel_team(t: CarryTeam) -> void:
 
 
 ## F: 출입구 안에서만 탈출
-func try_escape() -> void:
+## 필수 목표 없이 탈출하려 하면 한 번 묻는다: 3초 안에 F 를 한 번 더 누르면 탈출 (실수로 실패하지 않게)
+var _escape_armed_until := 0.0
+
+
+func try_escape(force := false) -> void:
 	if not running:
 		return
 	if direct_team():
@@ -803,6 +931,11 @@ func try_escape() -> void:
 		return
 	if not leader_in_exit():
 		toast(I18n.t("mission.escape_zone_only"))
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if not required_met() and not force and now > _escape_armed_until:
+		_escape_armed_until = now + 3.0
+		toast(I18n.t("mission.escape_confirm", [", ".join(missing_required())]))
 		return
 	finish(true)
 
@@ -1159,8 +1292,17 @@ func _drop_short_teams() -> void:
 		t.members = alive
 		if t.carrier_count() < t.loot.item.min_carriers:
 			var danger := _team_in_danger(t)
+			var it: ItemData = t.loot.item
 			t.cancel(danger)
-			toast(I18n.t("mission.drop_short", [t.loot.item.localized_name()]))
+			# 남은 도적단 전원으로도 못 드는 필수 물건이면, 이번 판은 그걸 반출할 수 없다고 분명히 알린다
+			var left := 0
+			for h in squad.hamsters:
+				if h.is_active():
+					left += 1
+			if stage.required.has(it.id) and left + (1 if has_cart else 0) < it.min_carriers:
+				toast(I18n.t("mission.drop_stuck", [it.localized_name(), it.min_carriers, left]))
+			else:
+				toast(I18n.t("mission.drop_short", [it.localized_name()]))
 
 
 ## 작전 중에 게임을 끄면 실패로 정산한다: 이미 현관까지 옮긴 물건만 실패 비율(40%)로, 첫 클리어·별 보상 없음 (사용자 요청 2026-12-17).

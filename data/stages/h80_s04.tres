@@ -259,3 +259,6 @@ cat_suspect_time = 1.2
 tutorial = false
 open_rooms = []
 searchable_share = 0.00
+prop_moves = {}
+clock_chime = 0.0
+night = false

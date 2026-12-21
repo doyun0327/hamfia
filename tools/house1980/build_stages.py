@@ -12,6 +12,7 @@
 경제 (필수 목표만, 재도전 없이 돈이 되면 바로 영입) 은 docs/prototype_plan.md §5.4 표와 tests/phase6_test.gd Q3 가 검증한다.
 물건 값은 등급마다 하나 (D73): S1 30 · S2 60 · M3 150 · M5 300.
 """
+import copy
 import json
 import math
 from pathlib import Path
@@ -63,10 +64,15 @@ STAGES = [
          required=[("dial_phone", "hidden")], extra=[("S1", "floor")], hidden=["S2", "S1"], notes=1),
     dict(n=3, name="안방으로", first=350, time=170, rooms=BEDROOM, cat_speed=0.68, chase=False,
          required=[("radio", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=1),
+    # 4판은 기본 배치 그대로 (대청소 날·괘종시계는 해 봤다가 되돌림, 사용자 결정 2026-12-18: 5판이 밤이라 충분히 다르다).
+    # 판마다 가구 배치는 moves={가구 id: (x, y)}, 괘종시계는 clock=초 로 다시 넣을 수 있다
     dict(n=4, name="온 집안 대작전", first=450, time=170, rooms=ALL, cat_speed=0.72, chase=True,
          required=[("blanket", "hidden"), ("kettle", "hidden")], extra=[], hidden=["S1", "M3"], notes=2),
+    # 5판 「정전된 밤」: 어둡고 대장 둘레만 밝다, 고양이는 눈만 반짝·시야 짧음.
+    # 큰 물건(저금통)을 숨길 만큼 앞이 넓은 곳은 방석·세면대뿐이다
     dict(n=5, name="빨간 돼지 저금통", first=0, time=180, rooms=ALL, cat_speed=0.76, chase=True,
-         required=[("red_piggy_bank", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=2),
+         required=[("red_piggy_bank", "hidden")], extra=[], hidden=["S1", "S2", "M3"], notes=2,
+         night=True),
 ]
 # 작전실 한 줄 설명 (카드에서 잘리지 않게 짧게). 챕터 1 은 필수 물건 이름을 그대로 알려 주고, 챕터 2 부터는 힌트만 (사용자 요청 2026-12-17)
 DESC = {   # 한국어 원문 (화면에는 en.json stage.h80_sNN.desc 가 나온다)
@@ -74,7 +80,7 @@ DESC = {   # 한국어 원문 (화면에는 en.json stage.h80_sNN.desc 가 나�
     2: "다이얼 전화기를 찾아요. 쪽지가 단서예요!",
     3: "카세트 라디오를 찾아요. 세 마리가 필요해요!",
     4: "꽃무늬 이불과 주전자를 찾아요. 고양이 조심!",
-    5: "마지막 작전! 빨간 돼지 저금통을 다섯 마리가 함께!",
+    5: "정전된 밤! 손전등 불빛으로 빨간 돼지 저금통을 다섯 마리가 함께!",
 }
 
 
@@ -270,7 +276,36 @@ def entry(pairs):
     return "{\n" + ",\n".join('"%s": %s' % kv for kv in pairs) + "\n}"
 
 
+def _apply_moves(moves):
+    """이 판만의 가구 배치: 가구(와 그 위 소품)를 옮긴 객체 목록 (게임의 HouseMap.apply_moves 와 같은 규칙)"""
+    objs = copy.deepcopy(MAP["objects"])
+    by = {o["id"]: o for o in objs}
+
+    def shift(oid, dx, dy):
+        o = by[oid]
+        o["x"] += dx; o["y"] += dy; o["sort_y"] += dy
+        o["collision"] = [[c[0] + dx, c[1] + dy, c[2], c[3]] for c in o["collision"]]
+        for q in objs:
+            if q.get("on") == oid:
+                shift(q["id"], dx, dy)
+    for oid, (x, y) in moves.items():
+        shift(oid, x - by[oid]["x"], y - by[oid]["y"])
+    return objs
+
+
 def build(st):
+    base = MAP["objects"]
+    if st.get("moves"):
+        MAP["objects"] = _apply_moves(st["moves"])
+        _REACH.clear()
+    try:
+        _build(st)
+    finally:
+        MAP["objects"] = base
+        _REACH.clear()
+
+
+def _build(st):
     rooms = list(st["rooms"])
     # 출구(탈출구멍·현관)가 있는 방은 언제나 열어 둔다: 닫혀 있으면 들어오지도 나가지도 못한다
     ex = MAP["exit_rect"]
@@ -308,9 +343,16 @@ def build(st):
     spot_ids = [i for i in spot_ids if i in openable]
     wide_ids = [i for i in wide_ids if i in openable]
     cands = lambda size: wide_ids if size == "M" else spot_ids
+    types = {o["id"]: sprite_type(o) for o in spot_objs}
+
+    def req_cands(item):   # hide_in 이 있으면 필수 물건은 그 종류의 가구에만 숨긴다
+        c = cands(item_size(item))
+        if st.get("hide_in"):
+            c = [i for i in c if types[i] in st["hide_in"]]
+        return c
     for item, where in st["required"]:
-        if where == "hidden" and cands(item_size(item)):
-            hidden.append(entry([("item", Q(item)), ("spots", "[" + ", ".join(Q(s) for s in cands(item_size(item))) + "]")]))
+        if where == "hidden" and req_cands(item):
+            hidden.append(entry([("item", Q(item)), ("spots", "[" + ", ".join(Q(s) for s in req_cands(item)) + "]")]))
         else:
             if where == "hidden":
                 warn.append(f"{item}: 뒤질 곳이 없어 바닥에")
@@ -368,6 +410,10 @@ def build(st):
         "open_rooms": "[" + ", ".join(Q(r) for r in rooms) + "]",
         # SEARCHABLE_SHARE > 0 이면 3판부터 빈 가구 일부만 뒤질 수 있다 (지금은 0: 모두 열림)
         "searchable_share": "%.2f" % (SEARCHABLE_SHARE if st["n"] >= 3 else 0.0),
+        # 판마다 다른 집 (4판 대청소 날·5판 정전된 밤)
+        "prop_moves": "{\n" + ",\n".join('%s: Vector2(%d, %d)' % (Q(k), v[0], v[1]) for k, v in st.get("moves", {}).items()) + "\n}" if st.get("moves") else "{}",
+        "clock_chime": "%.1f" % st.get("clock", 0.0),
+        "night": "true" if st.get("night") else "false",
     }
     lines = ['[gd_resource type="Resource" script_class="StageData" format=3]', "",
              '[ext_resource type="Script" path="res://scripts/data/stage_data.gd" id="1"]', "",

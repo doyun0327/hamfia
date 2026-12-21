@@ -273,6 +273,9 @@ func _case_d() -> void:
 	m = await _new_mission()
 	await _go(m, m.exit_target())
 	m.try_escape()
+	if m.result != null:
+		_fail("D: the first F without the goal should only warn")
+	m.try_escape()
 	if m.result == null:
 		_fail("D: escape from exit should end the mission")
 	elif m.result.success:

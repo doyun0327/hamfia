@@ -58,6 +58,12 @@ extends Resource
 @export var cat_chase := true
 ## 첫 작전 튜토리얼 (이동 → 물건 → 직접 운반 → 반출 → 탈출 안내)
 @export var tutorial := false
+## 이 작전만의 가구 배치: 가구 id → 새 왼쪽 위 자리 (그 위에 올린 소품도 같이 옮겨진다). 같은 집도 판마다 길이 달라진다
+@export var prop_moves := {}
+## 괘종시계가 이 초마다 울리면 고양이가 시계 쪽으로 가서 잠깐 쳐다본다 (0 = 없음)
+@export var clock_chime := 0.0
+## 정전된 밤: 화면이 어둡고 대장 둘레만 밝다. 고양이는 눈만 반짝이고 시야가 짧아진다
+@export var night := false
 ## 이 작전에서 열려 있는 구역 (map.json rooms 이름). 비면 집 전체가 열림.
 ## 열린 구역과 닫힌 구역 사이 문은 잠긴 문으로 막힌다 → 작전이 진행될수록 넓어진다
 @export var open_rooms := []
