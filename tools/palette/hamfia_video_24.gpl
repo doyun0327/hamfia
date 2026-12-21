@@ -1,0 +1,28 @@
+GIMP Palette
+Name: HAMFIA Video 24
+Columns: 8
+# HAMFIA 24-color rule used for Chapter 2 furniture snaps.
+24  26  38	Ink
+37  42  61	Shadow_Deep
+58  70  77	Tile_Dark
+90  107 110	Tile_Light
+105 100 90	Wall_Shadow
+153 145 126	Wall_Base
+199 190 153	Floor_Glow
+234 224 189	Lamp_Highlight
+59  40  34	Wood_Dark
+102 70  56	Wood_Base
+77  84  102	Metal
+59  122 158	Blue
+79  138 107	Green
+168 59  74	Red
+212 165 89	Yellow
+140 54  92	Neon_Dim
+247 232 208	Cream
+224 145 69	Orange
+163 88  41	Brown
+224 126 135	Pink
+255 209 84	Gold
+242 92  147	Neon_Bright
+255 77  77	Signal_Red
+84  216 240	Cyan
