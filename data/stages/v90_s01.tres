@@ -10,7 +10,7 @@ place_name = "1990년대 비디오 대여점"
 map = "video_1990"
 chapter = 7
 order = 19
-description = "비디오방 시험 판: 전화기, 상자, 탁자, 수납장을 열면 열린 그림으로 바뀌어요."
+description = "비디오방 시험 판: 전화기, 상자, 탁자, 수납장, 선반, 게시판을 열면 열린 그림으로 바뀌어요."
 unlock_after = ""
 first_clear_reward = 0
 time_limit = 240.0
@@ -63,6 +63,33 @@ spots = [{
 "time": 1.2,
 "front": Vector2(577, 601),
 "open": "side_table_open",
+"hint": ""
+}, {
+"prop": "d_shelf_new",
+"type": "vhs_shelf_new",
+"name": "vhs_shelf_new",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(272, 200),
+"open": "vhs_shelf_new_open",
+"hint": ""
+}, {
+"prop": "d_shelf_hongkong",
+"type": "vhs_shelf_hongkong",
+"name": "vhs_shelf_hongkong",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(272, 512),
+"open": "vhs_shelf_hongkong_open",
+"hint": ""
+}, {
+"prop": "d_bulletin1",
+"type": "bulletin_board",
+"name": "bulletin_board",
+"crew": 1,
+"time": 1.2,
+"front": Vector2(367, 150),
+"open": "bulletin_board_open",
 "hint": ""
 }]
 hidden = []

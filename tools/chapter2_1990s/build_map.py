@@ -461,6 +461,28 @@ def main() -> None:
                         "layer": "objects", "kind": "furniture", "sort_y": ty + table.height,
                         "collision": [[tx + 40, ty + table.height - 16, table.width - 56, 12]],
                         "walk_under": False, "room": "hall"})
+    # booth end shelves: closed art, swapped to *_open when searched
+    for oid, spr, x, y, room in (
+        ("d_shelf_new", "vhs_shelf_new.png", 54, 100, "booth_a"),
+        ("d_shelf_hongkong", "vhs_shelf_hongkong.png", 50, 404, "booth_b"),
+    ):
+        shelf_path = OUT / "props" / spr
+        if shelf_path.exists():
+            shelf = Image.open(shelf_path)
+            objects.append({"id": oid, "sprite": "props/" + spr,
+                            "x": x, "y": y, "w": shelf.width, "h": shelf.height, "scale": 1.0,
+                            "layer": "objects", "kind": "furniture", "sort_y": y + shelf.height,
+                            "collision": [[x + 8, y + shelf.height - 16, max(12, shelf.width - 16), 12]],
+                            "walk_under": False, "room": room})
+    # hall bulletin board: intact sheet, swapped to the torn sheet when searched
+    board_path = OUT / "props" / "bulletin_board.png"
+    if board_path.exists():
+        board = Image.open(board_path)
+        bx, by = 296, 30
+        objects.append({"id": "d_bulletin1", "sprite": "props/bulletin_board.png",
+                        "x": bx, "y": by, "w": board.width, "h": board.height, "scale": 1.0,
+                        "layer": "objects", "kind": "furniture", "sort_y": by + board.height,
+                        "collision": [], "walk_under": False, "room": "hall"})
 
     # soft shadows: below wall faces / caps and to the right of vertical walls.
     sh = Image.new("RGBA", (MW * T, MH * T), (0, 0, 0, 0))
